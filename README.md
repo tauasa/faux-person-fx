@@ -74,7 +74,8 @@ expected for a classpath jar and does no harm.
 3. Leave **Seed** blank for random rows, or type one. Once the rows are made
    the seed box shows the seed behind them, and each tab shows its own.
    Generate with the box as it stands repeats that seed; press **Random** to
-   clear it for a new one.
+   clear it for a new one. The status bar at the bottom shows the seed too,
+   with a copy icon beside it that puts the seed on the clipboard.
 4. **Click the seed box** to see that tab's earlier runs, newest first, each
    with its count and settings. Choose one and it puts the seed, count,
    region and real-companies switch back, then press Generate to make the

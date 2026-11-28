@@ -39,6 +39,9 @@ final class ResultsTable<T> {
             tc.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(column.valueOf(cell.getValue())));
             tc.setComparator(Column.VALUE_ORDER);
             tc.setSortable(true);
+            if (column.title().equals(Columns.NATIVE_NAME)) {
+                tc.setCellFactory(c -> new NativeNameCell<>());
+            }
             view.getColumns().add(tc);
             if (column.title().equals(sortFirstBy)) {
                 sortColumn = tc;

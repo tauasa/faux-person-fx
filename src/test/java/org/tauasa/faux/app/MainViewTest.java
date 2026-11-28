@@ -273,6 +273,34 @@ class MainViewTest {
     }
 
     @Test
+    void theCopyIconBesideTheSeedCopiesItAndShowsACheckMark() throws Exception {
+        assertFalse(Fx.call(() -> node("#copySeed", Button.class).isVisible()), "no seed yet, no icon");
+        generate("4", "4242");
+        assertTrue(status().endsWith("seed 4242"), status());
+        assertTrue(Fx.call(() -> node("#copySeed", Button.class).isVisible()), "beside the seed");
+        assertEquals("Copy seed", Fx.call(() -> node("#copySeed", Button.class).getAccessibleText()));
+
+        String saved = Fx.call(() -> javafx.scene.input.Clipboard.getSystemClipboard().getString());
+        try {
+            Fx.run(() -> node("#copySeed", Button.class).fire());
+            assertEquals("4242", Fx.call(() -> javafx.scene.input.Clipboard.getSystemClipboard().getString()));
+            assertEquals("Seed copied", Fx.call(() -> node("#copySeed", Button.class).getAccessibleText()));
+            long deadline = System.nanoTime() + 5_000_000_000L;
+            while (!"Copy seed".equals(Fx.call(() -> node("#copySeed", Button.class).getAccessibleText()))) {
+                if (System.nanoTime() > deadline) {
+                    throw new AssertionError("the check mark never went back to the copy icon");
+                }
+                Thread.sleep(50);
+            }
+        } finally {
+            restoreClipboard(saved);
+        }
+
+        Fx.run(() -> node("#clear", Button.class).fire());
+        assertFalse(Fx.call(() -> node("#copySeed", Button.class).isVisible()), "cleared: no seed, no icon");
+    }
+
+    @Test
     void inATextBoxSelectAllAndCopyActOnItsText() throws Exception {
         generate("4", "2");
         Fx.run(() -> {
