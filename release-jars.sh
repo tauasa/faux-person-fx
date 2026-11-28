@@ -4,9 +4,11 @@
 #
 #   ./release-jars.sh
 #
-# The tests run once, on this machine's platform. The other jars are built
-# with -Djavafx.platform, which tells the openjfx poms whose natives to fetch,
-# and skip the tests, since their natives can't load here.
+# The tests run once, on this machine's platform, against the compiled
+# classes. Every jar, this machine's included, is then built with
+# -Djavafx.platform, which tells the openjfx poms whose natives to fetch, and
+# with the tests skipped, since other platforms' natives can't load here. No
+# jar is started: RELEASING.md says to start each on its own platform.
 set -euo pipefail
 cd "$(dirname "$0")"
 
