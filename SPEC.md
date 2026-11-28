@@ -117,7 +117,10 @@ Spring owns the objects. JavaFX owns the window.
   A failure stays on that tab's status line.
 - **Count** runs from 1 to `max-count`.
 - The status bar says how many rows the selected tab holds and the seed that
-  made them. The same count ("25 people") is centered on the tab row, level
+  made them. A copy icon beside it (`#copySeed`, the one faux-person-web shows
+  beside its seed) puts the seed on the clipboard and turns to a check mark
+  for 1.5 seconds; it shows only while the line shows a seed, and is drawn in
+  the text color, so it follows the appearance. The same count ("25 people") is centered on the tab row, level
   with the tabs; it lets clicks through.
 - The tabs run People, Companies, Names, and the window opens on People.
 - Rows can be selected several at a time.
@@ -216,7 +219,11 @@ A modal dialog, owned by the window, showing:
 Native name is the whole name in its own script, as faux-person gives it:
 Hangul for South Korean names (전영민), and from 0.4.0 kanji, Cyrillic, Greek,
 Hebrew, Arabic and Persian for those regions' names that Wikidata spells in
-them; blank otherwise. Country (a company's, or a person's employer's) is the
+them; blank otherwise. A Native name in a right-to-left script (Hebrew,
+Arabic, Persian), by its first strongly directional character as a browser's
+`dir="auto"` decides, is laid out right to left: it sits on the right of its
+cell, and a name too long for the column keeps its start and ends in an
+ellipsis on the left. Country (a company's, or a person's employer's) is the
 headquarters' ISO 3166-1 code; State is blank outside the US. faux-person 0.4.0
 adds 4,000 international companies, and a person works for one in their
 region's countries. From faux-person 0.5.0 a person also lives in their
@@ -242,6 +249,8 @@ run headless.
 |---|---|
 | The same seed gives the same rows, for each kind | Reproducibility breaks |
 | A blank seed is reported, and replaying it gives the same rows | The status bar's seed can't replay a run |
+| The copy icon shows beside a seed and not without one, copies it, and shows Copied then Copy seed again | The seed can't be copied, or the icon shows with nothing to copy |
+| Hebrew, Arabic and Persian native names are right to left and others left to right; only the Native name column lays cells out that way; generated Hebrew names are right to left | A right-to-left name sits on the left or loses its first letter |
 | Count and region are honored | The request is ignored |
 | Companies and people's employers are under `.example` unless real companies is on | The faux marker is lost |
 | Every column sorts both ways in its field's own order, written in the test from the record, not from `Column` | A column sorts wrongly |

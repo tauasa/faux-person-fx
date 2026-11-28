@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
+import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.concurrent.Task;
 import javafx.geometry.Insets;
@@ -53,6 +54,8 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
+import javafx.scene.shape.SVGPath;
+import javafx.util.Duration;
 import javafx.util.StringConverter;
 
 import org.springframework.stereotype.Component;
@@ -92,6 +95,9 @@ public class MainView {
     private Button generate;
     private Button clear;
     private Label status;
+    private Button copySeed;
+    /** How long the check mark shows once the seed is copied. */
+    private final PauseTransition seedCopied = new PauseTransition(Duration.millis(1500));
     /** The selected tab's row count, in the middle of the tab row. */
     private Label rowCount;
 
@@ -538,9 +544,58 @@ public class MainView {
     private HBox statusBar() {
         status = new Label();
         status.setId("status");
-        HBox bar = new HBox(status);
+        copySeed = new Button();
+        copySeed.setId("copySeed");
+        copySeed.getStyleClass().add("copy-seed");
+        copySeed.setFocusTraversable(true);
+        copySeed.setOnAction(e -> copySeedToClipboard());
+        showCopyIcon();
+        HBox bar = new HBox(6, status, copySeed);
+        bar.setAlignment(Pos.CENTER_LEFT);
         bar.setPadding(new Insets(4, 8, 4, 8));
         return bar;
+    }
+
+    /** The copy icon faux-person-web shows beside its seed: two overlapping sheets. */
+    private static final String COPY_ICON =
+            "M11 9h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z"
+            + "M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1";
+    /** The check mark it shows for a moment once the seed is copied. */
+    private static final String DONE_ICON = "M4 12.5 9.5 18 20 6.5";
+
+    private void showCopyIcon() {
+        copySeed.setGraphic(icon(COPY_ICON));
+        copySeed.setTooltip(new Tooltip("Copy seed"));
+        copySeed.setAccessibleText("Copy seed");
+    }
+
+    /** A 16-pixel line icon in the text color, so it follows the appearance. */
+    private static Node icon(String path) {
+        SVGPath svg = new SVGPath();
+        svg.setContent(path);
+        svg.setStyle("-fx-fill: transparent; -fx-stroke: -fx-text-base-color; -fx-stroke-width: 2;"
+                + " -fx-stroke-line-cap: round; -fx-stroke-line-join: round;");
+        // The paths are drawn on a 24-pixel grid.
+        svg.setScaleX(16.0 / 24);
+        svg.setScaleY(16.0 / 24);
+        return new javafx.scene.Group(svg);
+    }
+
+    /** Copies the selected tab's seed, and shows a check mark for 1.5 seconds. */
+    private void copySeedToClipboard() {
+        Long shown = selected().shownSeed();
+        if (shown == null) {
+            return;
+        }
+        ClipboardContent content = new ClipboardContent();
+        content.putString(Long.toString(shown));
+        Clipboard.getSystemClipboard().setContent(content);
+        copySeed.setGraphic(icon(DONE_ICON));
+        copySeed.setTooltip(new Tooltip("Copied"));
+        copySeed.setAccessibleText("Seed copied");
+        seedCopied.stop();
+        seedCopied.setOnFinished(e -> showCopyIcon());
+        seedCopied.playFromStart();
     }
 
     private void generate() {
@@ -619,6 +674,10 @@ public class MainView {
         generate.setDisable(sheet.running);
         clear.setDisable(sheet.running || sheet.table.size() == 0);
         status.setText(sheet.describe());
+        // Beside the seed in the status line, and only while the line shows one.
+        boolean hasSeed = sheet.shownSeed() != null;
+        copySeed.setVisible(hasSeed);
+        copySeed.setManaged(hasSeed);
         if (rowCount != null) {
             rowCount.setText(sheet.kind.count(sheet.table.size()));
         }
@@ -718,6 +777,11 @@ public class MainView {
                 return "No " + kind.title().toLowerCase() + " yet.";
             }
             return kind.count(table.size()) + ", seed " + seed;
+        }
+
+        /** The seed {@link #describe()} shows, or {@code null} when it shows none. */
+        Long shownSeed() {
+            return running || error != null || table.size() == 0 ? null : seed;
         }
     }
 }
