@@ -5,18 +5,32 @@ import org.tauasa.faux.model.Region;
 /**
  * What to generate.
  *
- * @param count         how many rows, 1 or more
+ * @param count         how many rows, 1 or more. Companies ignore it: they show every one
  * @param region        one region, or {@code null} for mixed. Companies ignore it
  * @param seed          a seed to replay, or {@code null} for a random one
  * @param realCompanies real employer names and domains instead of {@code [faux]} ones under {@code .example}.
  *                      Names ignore it
+ * @param name          for companies, only those whose name starts with this, any case; {@code null} for
+ *                      every one. Blank is {@code null}, and it's stripped. Names and people ignore it
  */
-public record GenerateRequest(int count, Region region, Long seed, boolean realCompanies) {
+public record GenerateRequest(int count, Region region, Long seed, boolean realCompanies, String name) {
+
+    /** The longest name filter, as faux-person-web takes. */
+    public static final int MAX_NAME = 100;
 
     public GenerateRequest {
         if (count < 1) {
             throw new IllegalArgumentException("count must be 1 or more: " + count);
         }
+        name = name == null || name.isBlank() ? null : name.strip();
+        if (name != null && name.length() > MAX_NAME) {
+            throw new IllegalArgumentException("Name must be at most " + MAX_NAME + " characters");
+        }
+    }
+
+    /** A request with no name filter. */
+    public GenerateRequest(int count, Region region, Long seed, boolean realCompanies) {
+        this(count, region, seed, realCompanies, null);
     }
 
     /**

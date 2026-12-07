@@ -10,7 +10,7 @@ that sort by any column.
 | Package | `org.tauasa.faux.app` |
 | Java | 17 (`maven.compiler.release=17`) |
 | Build | Maven, with `spring-boot-starter-parent` |
-| Dependencies | `org.tauasa:faux-person:0.5.0`, Spring Boot 4.2 (core only, no web server), JavaFX 21 LTS (`javafx-controls`). Spring Boot's test starter at test scope |
+| Dependencies | `org.tauasa:faux-person:0.8.0`, Spring Boot 4.2 (core only, no web server), JavaFX 21 LTS (`javafx-controls`). Spring Boot's test starter at test scope |
 | Status | Draft, 2026-11-21 |
 
 ## Goals
@@ -54,16 +54,17 @@ Spring owns the objects. JavaFX owns the window.
 | `FauxFxApplication` | The `@SpringBootApplication` configuration class |
 | `FauxFxProperties` | `@ConfigurationProperties("faux.fx")`: `default-count` (100), `max-count` (10000) and `history-file` (`~/.faux-person-fx/seed-history.txt`; blank keeps no history on disk) |
 | `FauxService` | `@Service` that turns a `GenerateRequest` into a `Generated<T>`: the rows and the seed used |
-| `GenerateRequest` | Record: `count`, `region` (`null` for mixed), `seed` (`null` for random), `realCompanies` |
+| `GenerateRequest` | Record: `count`, `region` (`null` for mixed), `seed` (`null` for random), `realCompanies`, `name` (the Companies tab's filter, stripped; blank is `null`; at most 100 characters) |
 | `Columns` | The column definitions for each kind, and which column each sorts by first. Plain Java, no JavaFX, so the tests run headless |
 | `Column<T>` | Record: a title and a function from a row to a `Comparable` value. Its comparator sorts strings ignoring case, then by exact text, so the order is stable |
-| `ResultsTable<T>` | Builds a JavaFX `TableView<T>` from a list of columns: a `SortedList` bound to the table's comparator, the default sort column set ascending |
+| `ResultsTable<T>` | Builds a JavaFX `TableView<T>` from a list of columns: a `SortedList` bound to the table's comparator, the default sort column set ascending, or none. A paged table (the Companies and People tabs) shows a page of the sorted rows at a time, with a pager below: Rows per page (25, 50, 100, 250; 100 to start), First, Previous, `Page 1 of 80`, Next, Last. A new sort, new rows or a new page size go back to page 1. Saving writes every row in the sort order, and Copy and Select All act on the page shown |
 | `SeedHistory` | One tab's runs, most recent first: each run's seed, count, region and real-companies switch, one entry per seed, at most 20. Plain Java |
 | `SeedHistoryFile` | Reads and writes every tab's `SeedHistory` as text, `tab,seed,count,region,realCompanies` per line, newest first. Skips lines it can't read; writes beside the file and moves it over, so a crash leaves the old file; logs a failure to read or write and carries on |
 | `Appearance` | Light, Dark or System, and whether each shows dark given the OS's setting. Dark is `dark.css`, a stylesheet over Modena's light theme that recolors the colors Modena derives the rest from |
 | `SystemTheme` | `@Component` that asks the OS whether it's set to dark, since JavaFX 21 can't: `defaults read -g AppleInterfaceStyle` on macOS, `AppsUseLightTheme` in the registry on Windows, GNOME's `color-scheme` or GTK theme on Linux. Anything it can't read is light. Remembers its last answer; asked once behind the splash |
 | `AppearanceFile` | Keeps the Appearance choice as one word in `appearance-file`. Missing or unreadable means System. Also read by the splash, before Spring, from `-Dfaux.fx.appearance-file` or the default |
-| `RecordDialog` | One row in a modal dialog owned by the window: a heading (the person's full name or the company's name), then every column's title and value, top to bottom, the values in read-only text boxes that can be selected and copied |
+| `RecordDialog` | One row in a modal dialog: a heading (the person's full name or the company's name), then every column's title and value, top to bottom, the values in read-only text boxes that can be selected and copied. A column given a link shows its value as a link instead, and a footer can go below the fields |
+| `CountChoices` | The counts the Count menu and the company dialog offer: 10, 25, 50, 100, 250, 500, 1,000, 2,500 and 5,000, the same as faux-person-web's company dialog, up to `max-count` |
 | `MainView` | `@Component` that builds the window, menus included, when `show(stage, openLink)` runs, not when the bean is created, so the Spring context starts without building it |
 | `About` | `@Component` with the app's and faux-person's versions, which Maven writes into `application.properties` at build time |
 | `AboutDialog` | Builds Help > About: a modal dialog with the project, its license, the licenses of what it's built with, the credit faux-person's data needs, and a link to the GitHub project |
@@ -74,7 +75,7 @@ Spring owns the objects. JavaFX owns the window.
 +--------------------------------------------------------------------+
 | File  Edit  View  Help                                             |
 +--------------------------------------------------------------------+
-| Count [100 ^v]  Region [Mixed v]  Seed [8812345507791 v] [Random]  |
+| Count [100 v]  Region [Mixed v]  Seed [8812345507791 v] [Random]   |
 | [x] Real companies                                                 |
 |                                         [ Generate ]  [ Clear ]    |
 +--------------------------------------------------------------------+
@@ -88,16 +89,34 @@ Spring owns the objects. JavaFX owns the window.
 +--------------------------------------------------------------------+
 ```
 
+On the Companies tab Count and Region are gone, and the Name box sits just
+left of the button, which reads Filter:
+`Seed [8812345507791 v] [Random] [x] Real companies ... Name [starts with] [ Filter ] [ Clear ]`.
+The pager sits below the table:
+`Rows per page [100 v]   [« First] [‹ Previous] Page 1 of 80 [Next ›] [Last »]`.
+
 - **Generate** fills the selected tab's table, replacing what it showed. The
   other tabs keep their rows.
 - **Clear** empties the selected tab's table.
-- **Region** lists `Mixed` and every faux-person region. Companies have no
-  region, so it's disabled on the Companies tab.
+- **Region** lists `Mixed` and every faux-person region.
+- **The Companies tab lists every company**, as faux-person-web's does:
+  `CompanyGenerator.all()` shuffled by `java.util.Random` with the seed, so a
+  seed gives faux-person-web's order. It loads the first time the tab is
+  shown, on the seed its box shows, or a new one. Count and Region are
+  hidden there, and a **Name** box (`#nameFilter`, at most 100 characters)
+  shows in their place. The Generate button and File > Generate read
+  **Filter**: they list the companies again, on the seed box's seed, keeping
+  those whose name starts with the Name box's text in any case, or every one
+  when it's blank. The status line says `8 companies starting with "Ora",
+  seed 7`; when nothing matches it says `No companies start with "Ora".` and
+  the table says `No Matches`. The seed history keeps the seed and the
+  real-companies switch (`every company, real`), not the name, and choosing
+  a Companies run leaves Count and Region as the other tabs set them.
 - **Real companies** is faux-person's switch: off gives `[faux]` employers
   under `.example`. Names have no company, so it's disabled on the Names tab.
 - **Seed** accepts any `long`. Anything else shows an error in the status bar
-  and generates nothing. Enter generates, from the seed box, the count box or
-  anywhere else in the window.
+  and generates nothing. Enter generates, from the seed box or anywhere else
+  in the window.
 - **The seed box always shows the last seed the selected tab used.** A blank
   box means a random seed, and once the run finishes the box shows the seed
   it picked. Switching tabs shows that tab's last seed, or nothing if it hasn't
@@ -115,7 +134,10 @@ Spring owns the objects. JavaFX owns the window.
   Without it, Generate with the box as it stands repeats the last run's seed.
 - While a tab is generating, its Generate is disabled and its status says so.
   A failure stays on that tab's status line.
-- **Count** runs from 1 to `max-count`.
+- **Count** is a menu, the same on People and Names: the counts `CountChoices` lists
+  up to `max-count`, with `default-count` added in order if the list lacks it,
+  shown as `1,000`. Choosing a past run whose count the menu lacks, such as
+  12 from an older history, adds that count in order too.
 - The status bar says how many rows the selected tab holds and the seed that
   made them. A copy icon beside it (`#copySeed`, the one faux-person-web shows
   beside its seed) puts the seed on the clipboard and turns to a check mark
@@ -129,6 +151,22 @@ Spring owns the objects. JavaFX owns the window.
   Names have two fields, both in the table, so double-clicking one does
   nothing. Neither does a single click, another button, or the empty space
   below the rows.
+- **A company's dialog** ends with `Generate [10 v] People [ Generate ]`
+  (`#hireCount`, `#hire`): the `CountChoices` up to `max-count`, starting on
+  the first. Generate closes the dialog, shows the People tab and fills it
+  with that many people, Mixed and on a new seed, who all work for that
+  company. faux-person can't set a person's employer, so they're the people
+  the seed makes, each given the company, with their email moved to its
+  domain: what faux-person-web's company dialog does. The status line says
+  `25 people at Costco [faux], seed 5`. The toolbar is set to the run's count,
+  Mixed and the seed, and the run goes into the seed history as an ordinary
+  run, so the toolbar's Generate, or the seed chosen later, makes the same
+  people with their own employers.
+  While the People tab is still generating, Generate makes nothing, keeps
+  the dialog open and says so in it (`#hireBusy`).
+- **A person's dialog shows Employer as a link** (`#record-employer`). It
+  opens that company's dialog over the person's, and that dialog's Generate
+  closes both; its Close leaves the person's dialog open.
 
 ### Menus
 
@@ -213,7 +251,7 @@ A modal dialog, owned by the window, showing:
 | Kind | Columns | Sorted first by |
 |---|---|---|
 | Names | First name, Last name, Native name | Last name |
-| Companies | Name, City, State, Country, Domain | Name |
+| Companies | Name, City, State, Country, Domain | none: the seed's order |
 | People | First name, Last name, Native name, Gender, Region, Date of birth, Age, Email, Phone, Street, City, State, Postal code, Country, Employer, Employer city, Employer state, Employer country, Employer domain | Last name |
 
 Native name is the whole name in its own script, as faux-person gives it:
@@ -234,7 +272,7 @@ South Korea. A company's headquarters has no street or postal code in
 faux-person, so the Companies tab has no columns for them. These reach the copy, the saved files (`nativeName`,
 `country` and `employerCountry` in JSON) and the record dialog, like any column.
 
-Date of birth sorts as a date and Age as a number, not as text. Gender and
+Date of birth sorts as a date and Age as a number, not as text. Age is centered in its column. Gender and
 Region show their names and sort A to Z, and the Region list is A to Z after
 `Mixed`. Age is worked
 out from the date the window opened.
@@ -259,7 +297,7 @@ run headless.
 | Every field of `Person`, `Name`, `Address` and `Company`, read from the records, has its own column | A field is hidden, now or when faux-person adds one |
 | Dates and ages are values, not text | `9` sorts after `10` |
 | The window: Generate fills the selected tab and reports the seed, other tabs keep their rows, Clear empties only the selected tab, controls that don't apply are disabled | The window misbehaves |
-| A bad seed or count is reported and generates nothing, and Enter in the Count box generates without throwing on junk | Bad input crashes or is ignored |
+| A bad seed or count is reported and generates nothing | Bad input crashes or is ignored |
 | The menu bar is File, Edit, View, Help. File > Generate and Edit > Clear Tab act on the selected tab, the View items and the tabs stay in step, and Copy is disabled until there are rows to copy | The menus are missing or act on the wrong tab |
 | Copy gives the selected rows in the order shown, as tab-separated text with a header, and nothing when nothing is selected | Pasted rows land in the wrong cells or order |
 | About is modal and owned by the window, shows the version, the MIT license and the GeoNames credit, and its link opens the GitHub project | The license or the link is wrong |
@@ -287,7 +325,13 @@ run headless.
 | The choice is saved and the next window opens in it; a missing or unreadable file means System | The choice isn't remembered |
 | The splash opens in the saved appearance | The splash flashes light before a dark app |
 | The OS check reads each system's setting, treats a failed or missing command as light, and asks once until told to ask again | System guesses wrong, or hangs on a missing command |
-| Double-clicking a person or company row opens one modal dialog, owned by the window, with every column's value, read-only | The record can't be seen on its own, or shows wrong or editable values |
+| Double-clicking a person or company row opens one modal dialog, owned by the window, with every column's value, read-only, a person's employer as a link | The record can't be seen on its own, or shows wrong or editable values |
+| The company dialog offers the counts up to `max-count`, and its Generate closes it and fills the People tab with that many people who all work there, their emails at its domain, saying so on the status line; the toolbar's Generate then makes the same people with their own employers | People can't be made for one company, or the run can't be remade |
+| A person's employer opens that company's dialog over the person's, and its Generate closes both | The employer can't be opened |
+| Count is a menu of the `CountChoices` up to `max-count` with the default chosen, and a past count the menu lacks is added in order | Count can be typed, or a past run's count is lost |
+| The Companies tab lists every company when first shown, a page at a time; it has a Name box and Filter in place of Count, Region and Generate; Filter keeps names starting with the text in any case; nothing matching says No Matches; the box takes at most 100 characters | Companies are drawn at random, or the filter misses or keeps the wrong ones |
+| Every company once, in faux-person-web's order for the seed | The list repeats or drops a company, or a seed's order differs from the web's |
+| A paged table's pages, a page past the end kept in range, rows per page, and a sort that sorts every row and goes back to page 1; saving writes every row | Sorting or saving sees only a page |
 | Double-clicking a name, or single-clicking any row, opens nothing | Dialogs open by accident |
 | The Spring context starts without building the window | Startup builds controls before the FX toolkit is up |
 

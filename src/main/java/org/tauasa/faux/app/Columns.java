@@ -15,6 +15,8 @@ public final class Columns {
     public static final String LAST_NAME = "Last name";
     public static final String NATIVE_NAME = "Native name";
     public static final String COMPANY_NAME = "Name";
+    /** A person's age: a short number, so it's centered in its column. */
+    public static final String AGE = "Age";
 
     private Columns() {
     }
@@ -61,7 +63,7 @@ public final class Columns {
                 new Column<>("Gender", p -> p.gender().name()),
                 new Column<>("Region", p -> p.region().name()),
                 new Column<>("Date of birth", Person::dateOfBirth),
-                new Column<>("Age", p -> p.ageOn(today)),
+                new Column<>(AGE, p -> p.ageOn(today)),
                 new Column<>("Email", Person::email),
                 new Column<>("Phone", Person::phone),
                 new Column<>("Street", p -> p.address().street()),
@@ -76,11 +78,14 @@ public final class Columns {
                 new Column<>("Employer domain", p -> p.employer().domain()));
     }
 
-    /** The title of the column a kind's table opens sorted by. */
+    /**
+     * The title of the column a kind's table opens sorted by, or {@code null}
+     * for companies, which open in the order their seed shuffled them.
+     */
     public static String defaultSort(Kind kind) {
         return switch (kind) {
             case NAMES, PEOPLE -> LAST_NAME;
-            case COMPANIES -> COMPANY_NAME;
+            case COMPANIES -> null;
         };
     }
 }

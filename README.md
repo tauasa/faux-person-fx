@@ -42,7 +42,7 @@ pwsh run.ps1          # PowerShell 7 from another shell
 Each builds the fat jar on the first run, and again whenever the source is
 newer than the jar, then starts it. Add `--rebuild` (or `-Rebuild` in
 PowerShell) to force a clean build. Any other arguments go to the app, such
-as `--faux.fx.max-count=50000`. Set `FAUX_FX_JAVA_OPTS` (e.g. `-Xmx2g`) to
+as `--faux.fx.default-count=250`. Set `FAUX_FX_JAVA_OPTS` (e.g. `-Xmx2g`) to
 pass options to the JVM. The scripts skip the tests to start faster; `mvn
 verify` runs them. If PowerShell blocks the script, run
 `powershell -ExecutionPolicy Bypass -File run.ps1`, or
@@ -69,8 +69,9 @@ expected for a classpath jar and does no harm.
 ## Use it
 
 1. Pick a tab: **Names**, **Companies** or **People**.
-2. Set **Count**, and for names or people a **Region** (`Mixed` draws from
-   all of them).
+2. Choose a **Count**, from 10 to 5,000 (or fewer, when `max-count` is
+   lower), and for names or people a **Region** (`Mixed` draws from all of
+   them).
 3. Leave **Seed** blank for random rows, or type one. Once the rows are made
    the seed box shows the seed behind them, and each tab shows its own.
    Generate with the box as it stands repeats that seed; press **Random** to
@@ -79,12 +80,29 @@ expected for a classpath jar and does no harm.
 4. **Click the seed box** to see that tab's earlier runs, newest first, each
    with its count and settings. Choose one and it puts the seed, count,
    region and real-companies switch back, then press Generate to make the
-   same rows again. The list is kept between sessions (see Settings).
+   same rows again. The list is kept between sessions (see Settings). A run
+   made from a company's dialog is listed like any other, and makes the same
+   people again, each with their own employer rather than that company.
 5. Tick **Real companies** for real employer names and email domains. Left
    off, employers are marked `[faux]` and live under `.example`, which never
    delivers mail.
 6. Press **Generate** (or Enter). It replaces that tab's rows. The other
    tabs keep theirs.
+
+The **Companies** tab works like faux-person-web's: it doesn't generate
+companies, it lists all 8,000 companies faux-person has, each once, in an order
+the seed decides, as soon as you open it. In place of Count and Region it
+has a **Name** box, and **Filter** in place of Generate: type `Ora` and press
+Filter (or Enter) to keep only the companies whose name starts with Ora, in
+any case. Leave it blank for every company. When nothing matches, the table
+says **No Matches**. The list shows a page at a time, 100 rows by default;
+**Rows per page** below it offers 25, 50, 100 or 250, beside First,
+Previous, Next and Last. Sorting by a column sorts the whole list, and Save
+writes every company in it, not just the page. Edit > Select All and Copy
+act on the page shown. The seed history keeps the
+seed and the real-companies switch, not the name filter: choosing a past
+Companies seed empties the Name box, so Filter lists every company in that
+seed's order.
 
 ### Menus
 
@@ -132,17 +150,24 @@ Excel can misread non-English names in a UTF-8 CSV opened by double-click.
 Data > From Text/CSV reads them correctly; Numbers, LibreOffice and Google
 Sheets read them as they are.
 
+The People tab shows a page at a time too, with the same pager below it:
+sorting sorts every person, and Save writes them all.
+
 Double-click a row on the Companies or People tab to see that record on its
 own, in a dialog listing every field. The values can be selected and copied.
+A company's dialog ends with **Generate [10] People**: choose how many and
+press Generate, and the People tab fills with that many people who all work
+there, their emails at its domain. In a person's dialog, the employer is a
+link that opens that company's dialog.
 
 Click a column header to sort by it, again to reverse it, and shift-click to
 add another sort key. Names and people open sorted by last name, and
-companies by name.
+companies in their seed's order.
 
 ## Settings
 
 `src/main/resources/application.properties`, or any Spring Boot way of
-setting a property, such as `--faux.fx.max-count=50000` on the command line:
+setting a property, such as `--faux.fx.default-count=250` on the command line:
 
 | Property | Default | Does |
 |---|---|---|

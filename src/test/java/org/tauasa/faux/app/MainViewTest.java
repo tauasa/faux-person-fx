@@ -13,7 +13,6 @@ import javafx.scene.control.Menu;
 import javafx.scene.control.MenuBar;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.RadioMenuItem;
-import javafx.scene.control.Spinner;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TableView;
@@ -142,18 +141,126 @@ class MainViewTest {
         assertTrue(Fx.call(() -> node("#realCompanies", CheckBox.class).isDisabled()), "names have no company");
         assertFalse(Fx.call(() -> node("#region", ComboBox.class).isDisabled()));
         selectTab(Kind.COMPANIES);
-        assertTrue(Fx.call(() -> node("#region", ComboBox.class).isDisabled()), "companies have no region");
+        assertFalse(Fx.call(() -> node("#region", ComboBox.class).isVisible()), "companies have no region");
+        assertFalse(Fx.call(() -> count().isVisible()), "companies have no count");
+        assertTrue(Fx.call(() -> node("#nameFilter", TextField.class).isVisible()));
+        assertEquals("Filter", Fx.call(() -> node("#generate", Button.class).getText()));
+        assertEquals("Filter", Fx.call(() -> menuItem("menuGenerate").getText()));
+        // The name box sits right before Filter, its label before it.
+        java.util.List<javafx.scene.Node> bar = Fx.call(() -> java.util.List.copyOf(
+                node("#generate", Button.class).getParent().getChildrenUnmodifiable()));
+        int filter = bar.indexOf(Fx.call(() -> node("#generate", Button.class)));
+        assertEquals(Fx.call(() -> node("#nameFilter", TextField.class)), bar.get(filter - 1));
+        assertEquals("Name", Fx.call(() -> ((Label) bar.get(filter - 2)).getText()));
         assertFalse(Fx.call(() -> node("#realCompanies", CheckBox.class).isDisabled()));
         selectTab(Kind.PEOPLE);
         assertFalse(Fx.call(() -> node("#region", ComboBox.class).isDisabled()));
+        assertTrue(Fx.call(() -> count().isVisible()));
+        assertFalse(Fx.call(() -> node("#nameFilter", TextField.class).isVisible()), "people have no name filter");
+        assertEquals("Generate", Fx.call(() -> node("#generate", Button.class).getText()));
         assertFalse(Fx.call(() -> node("#realCompanies", CheckBox.class).isDisabled()));
+    }
+
+    /** The Companies tab lists every company as soon as it's shown, a page at a time. */
+    @Test
+    void theCompaniesTabListsEveryCompanyWhenShown() throws Exception {
+        selectTab(Kind.COMPANIES);
+        int every = new FauxService(new FauxFxProperties(100, 1000))
+                .companies(new GenerateRequest(1, null, 1L, false)).rows().size();
+        assertTrue(status().matches(java.util.regex.Pattern.quote(Kind.COMPANIES.count(every)) + ", seed -?\\d+"),
+                status());
+        assertEquals(100, rowsOnSelectedTab());
+        assertEquals(Kind.COMPANIES.count(every), Fx.call(() -> node("#rowCount", Label.class).getText()));
+        assertEquals("Page 1 of " + ((every + 99) / 100),
+                Fx.call(() -> ((Label) selectedTable().getParent().lookup("#pageLabel")).getText()));
+    }
+
+    /** The People tab shows a page at a time, sorted across every page, with the pager below. */
+    @Test
+    void thePeopleTabShowsAPageAtATime() throws Exception {
+        selectTab(Kind.PEOPLE);
+        generate("250", "3");
+        assertEquals("250 people, seed 3", status());
+        assertEquals("250 people", Fx.call(() -> node("#rowCount", Label.class).getText()));
+        assertEquals(100, rowsOnSelectedTab());
+        assertEquals("Page 1 of 3", Fx.call(() -> ((Label) selectedTable().getParent().lookup("#pageLabel")).getText()));
+        java.util.List<org.tauasa.faux.model.Person> people = new FauxService(new FauxFxProperties(100, 1000))
+                .people(new GenerateRequest(250, null, 3L, false)).rows();
+        java.util.List<org.tauasa.faux.model.Person> byLastName = new java.util.ArrayList<>(people);
+        byLastName.sort(Columns.people(java.time.LocalDate.now()).get(1).comparator());
+        Fx.run(() -> ((Button) selectedTable().getParent().lookup("#lastPage")).fire());
+        assertEquals(byLastName.subList(200, 250), Fx.call(() -> selectedTable().getItems().stream()
+                .map(p -> (org.tauasa.faux.model.Person) p).toList()));
+    }
+
+    /** Filter keeps the companies whose name starts with the text, in any case. */
+    @Test
+    void filterKeepsCompaniesStartingWithTheName() throws Exception {
+        selectTab(Kind.COMPANIES);
+        Fx.run(() -> {
+            node("#nameFilter", TextField.class).setText("ora");
+            seedField().setText("7");
+            node("#generate", Button.class).fire();
+        });
+        awaitDone();
+        java.util.List<String> names = Fx.call(() -> selectedTable().getItems().stream()
+                .map(c -> ((org.tauasa.faux.model.Company) c).name()).toList());
+        assertFalse(names.isEmpty(), "no company starts with Ora");
+        assertTrue(names.stream().allMatch(n -> n.toLowerCase().startsWith("ora")), names.toString());
+        assertEquals(Kind.COMPANIES.count(names.size()) + " starting with \"ora\", seed 7", status());
+    }
+
+    /** A filter nothing matches says so, in the table and the status line. */
+    @Test
+    void aFilterNothingMatchesSaysNoMatches() throws Exception {
+        selectTab(Kind.COMPANIES);
+        Fx.run(() -> {
+            node("#nameFilter", TextField.class).setText("zzzzqx");
+            node("#generate", Button.class).fire();
+        });
+        awaitDone();
+        assertEquals(0, rowsOnSelectedTab());
+        assertEquals("No companies start with \"zzzzqx\".", status());
+        assertEquals("No Matches", Fx.call(() -> ((Label) selectedTable().getPlaceholder()).getText()));
+    }
+
+    /** A past Companies seed empties the Name box, since the history keeps no filter, and says Filter. */
+    @Test
+    void aPastCompaniesSeedEmptiesTheNameBox() throws Exception {
+        selectTab(Kind.COMPANIES);
+        Fx.run(() -> {
+            node("#nameFilter", TextField.class).setText("ora");
+            seedField().setText("7");
+            node("#generate", Button.class).fire();
+        });
+        awaitDone();
+        Fx.run(() -> {
+            seedField().setText("8");
+            node("#generate", Button.class).fire();
+        });
+        awaitDone();
+        Fx.run(() -> {
+            seedBox().show();
+            seedBox().setValue("7");
+            seedBox().hide();
+        });
+        assertEquals("", Fx.call(() -> node("#nameFilter", TextField.class).getText()));
+        assertEquals("Seed 7 chosen: every company. Press Filter to make it again.", status());
+    }
+
+    /** The name box takes at most 100 characters, as faux-person-web does. */
+    @Test
+    void theNameBoxTakesAtMostAHundredCharacters() throws Exception {
+        selectTab(Kind.COMPANIES);
+        Fx.run(() -> node("#nameFilter", TextField.class).setText("x".repeat(100)));
+        Fx.run(() -> node("#nameFilter", TextField.class).appendText("y"));
+        assertEquals(100, Fx.call(() -> node("#nameFilter", TextField.class).getText().length()));
     }
 
     @Test
     void clearEmptiesOnlyTheSelectedTab() throws Exception {
         generate("25", "42");
         selectTab(Kind.COMPANIES);
-        generate("8", "3");
         Fx.run(() -> node("#clear", Button.class).fire());
         assertEquals("No companies yet.", status());
         assertEquals(0, rowsOnSelectedTab());
@@ -178,23 +285,33 @@ class MainViewTest {
         assertEquals(0, rowsOnSelectedTab());
     }
 
+    /** Count is a menu of the company dialog's counts up to max-count, with the default among them. */
     @Test
-    void enterInTheCountBoxGeneratesAndJunkDoesntThrow() throws Exception {
-        Fx.run(() -> {
-            seedField().setText("5");
-            TextField editor = node("#count", Spinner.class).getEditor();
-            editor.setText("junk");
-            editor.fireEvent(enter());
-        });
-        assertTrue(status().startsWith("Count must be a whole number"), status());
+    void countIsAMenuOfTheCompanyDialogsCounts() throws Exception {
+        assertEquals(java.util.List.of(10, 25, 50, 100, 250, 500, 1000),
+                Fx.call(() -> java.util.List.copyOf(count().getItems())));
+        assertEquals(100, Fx.call(() -> count().getValue()));
+        assertFalse(Fx.call(() -> count().isEditable()), "the count can be typed");
+        assertEquals("1,000", Fx.call(() -> count().getConverter().toString(1000)));
+        for (Kind kind : MainView.TAB_ORDER) {
+            selectTab(kind);
+            assertFalse(Fx.call(() -> count().isDisabled()), kind + " has no count");
+        }
+    }
 
+    /** A past run's count that the menu doesn't have is added in order, so it can be shown and chosen. */
+    @Test
+    void aPastCountTheMenuLacksIsAddedInOrder() throws Exception {
+        generate("12", "5");
+        generate("10", "6");
         Fx.run(() -> {
-            TextField editor = node("#count", Spinner.class).getEditor();
-            editor.setText("12");
-            editor.fireEvent(enter());
+            seedBox().show();
+            seedBox().setValue("5");
+            seedBox().hide();
         });
-        awaitDone();
-        assertEquals("12 names, seed 5", status());
+        assertEquals(12, Fx.call(() -> count().getValue()));
+        assertEquals(java.util.List.of(10, 12, 25, 50, 100, 250, 500, 1000),
+                Fx.call(() -> java.util.List.copyOf(count().getItems())));
     }
 
     @Test
@@ -215,6 +332,40 @@ class MainViewTest {
         assertEquals("About faux-person-fx", Fx.call(() -> menuItem("menuAbout").getText()));
     }
 
+    /** Help > About opens its dialog from the menu, as a click does, without an exception. */
+    @Test
+    void helpAboutOpensItsDialog() throws Exception {
+        java.util.List<Throwable> thrown = new java.util.concurrent.CopyOnWriteArrayList<>();
+        Thread.UncaughtExceptionHandler was = Fx.call(() -> Thread.currentThread().getUncaughtExceptionHandler());
+        Fx.run(() -> Thread.currentThread().setUncaughtExceptionHandler((t, e) -> thrown.add(e)));
+        try {
+            // Not Fx.run: About waits for its dialog to close, so this mustn't wait for it.
+            javafx.application.Platform.runLater(() -> {
+                try {
+                    menuItem("menuAbout").fire();
+                } catch (Throwable e) {
+                    thrown.add(e);
+                }
+            });
+            long deadline = System.nanoTime() + 5_000_000_000L;
+            java.util.List<Stage> open = java.util.List.of();
+            while (open.isEmpty() && thrown.isEmpty() && System.nanoTime() < deadline) {
+                Thread.sleep(20);
+                open = Fx.call(this::otherWindows);
+            }
+            for (Stage dialog : open) {
+                assertEquals("About faux-person-fx", Fx.call(dialog::getTitle));
+                Fx.run(dialog::close);
+            }
+            if (!thrown.isEmpty()) {
+                throw new AssertionError("Help > About threw", thrown.get(0));
+            }
+            assertEquals(1, open.size(), "no About dialog opened");
+        } finally {
+            Fx.run(() -> Thread.currentThread().setUncaughtExceptionHandler(was));
+        }
+    }
+
     @Test
     void theMenuBarIsVisibleInTheWindow() throws Exception {
         MenuBar bar = Fx.call(() -> node("#menuBar", MenuBar.class));
@@ -227,7 +378,7 @@ class MainViewTest {
     void fileGenerateAndEditClearActOnTheSelectedTab() throws Exception {
         selectTab(Kind.PEOPLE);
         Fx.run(() -> {
-            node("#count", Spinner.class).getEditor().setText("15");
+            count().setValue(15);
             seedField().setText("8");
             menuItem("menuGenerate").fire();
         });
@@ -368,7 +519,9 @@ class MainViewTest {
         generate("3", "1");
         assertEquals(java.util.List.of("1", "3", "2"), Fx.call(() -> java.util.List.copyOf(seedBox().getItems())));
         selectTab(Kind.COMPANIES);
-        assertTrue(Fx.call(() -> seedBox().getItems().isEmpty()), "another tab's seeds leaked in");
+        // Only its own run: the list it showed when it opened.
+        assertEquals(1, Fx.call(() -> seedBox().getItems().size()), "another tab's seeds leaked in");
+        assertFalse(Fx.call(() -> seedBox().getItems().contains("2")));
     }
 
     @Test
@@ -402,7 +555,7 @@ class MainViewTest {
             seedBox().setValue("5");
             seedBox().hide();
         });
-        assertEquals("12", Fx.call(() -> node("#count", Spinner.class).getEditor().getText()));
+        assertEquals(12, Fx.call(() -> count().getValue()));
         assertEquals("JPN", Fx.call(() -> node("#region", ComboBox.class).getValue()));
         assertTrue(Fx.call(() -> node("#realCompanies", CheckBox.class).isSelected()));
         assertEquals("5", Fx.call(() -> seedField().getText()));
@@ -417,11 +570,11 @@ class MainViewTest {
     void typingASeedDoesntChangeTheOtherSettings() throws Exception {
         generate("12", "5");
         Fx.run(() -> {
-            node("#count", Spinner.class).getEditor().setText("40");
+            count().setValue(40);
             seedField().setText("5");
             seedBox().setValue("5");
         });
-        assertEquals("40", Fx.call(() -> node("#count", Spinner.class).getEditor().getText()));
+        assertEquals(40, Fx.call(() -> count().getValue()));
     }
 
     @Test
@@ -438,7 +591,7 @@ class MainViewTest {
     @Test
     void enterInTheSeedBoxGeneratesOnce() throws Exception {
         Fx.run(() -> {
-            node("#count", Spinner.class).getEditor().setText("6");
+            count().setValue(6);
             seedField().setText("9");
             seedField().fireEvent(enter());
         });
@@ -454,7 +607,7 @@ class MainViewTest {
         Stage first = openWith(file);
         Scene firstScene = first.getScene();
         Fx.run(() -> {
-            ((Spinner<?>) firstScene.lookup("#count")).getEditor().setText("7");
+            ((ComboBox<Integer>) firstScene.lookup("#count")).setValue(7);
             ((ComboBox<?>) firstScene.lookup("#seed")).getEditor().setText("31");
             ((Button) firstScene.lookup("#generate")).fire();
         });
@@ -525,7 +678,9 @@ class MainViewTest {
             TextField email = field(dialog, "email");
             assertFalse(Fx.call(email::isEditable), "the record can be edited");
             int fields = Fx.call(() -> dialog.getScene().getRoot().lookupAll(".text-field").size());
-            assertEquals(Columns.people(java.time.LocalDate.now()).size(), fields, "a field is missing");
+            // Every column but Employer, which is a link to the company.
+            assertEquals(Columns.people(java.time.LocalDate.now()).size() - 1, fields, "a field is missing");
+            assertEquals(first.employer().name(), Fx.call(() -> employerLink(dialog).getText()));
         } finally {
             Fx.run(dialog::close);
         }
@@ -545,6 +700,108 @@ class MainViewTest {
             assertEquals(second.address().city(), field(dialog, "city").getText());
         } finally {
             Fx.run(dialog::close);
+        }
+    }
+
+    /** The company dialog offers the counts up to max-count, starting on the first. */
+    @Test
+    void theCompanyDialogOffersCountsToGenerate() throws Exception {
+        selectTab(Kind.COMPANIES);
+        generate("10", "4");
+        Fx.run(() -> row(0).fireEvent(click(2)));
+        Stage dialog = awaitDialog();
+        try {
+            ComboBox<?> counts = Fx.call(() -> (ComboBox<?>) dialog.getScene().lookup("#hireCount"));
+            assertEquals(java.util.List.of(10, 25, 50, 100, 250, 500, 1000),
+                    Fx.call(() -> java.util.List.copyOf(counts.getItems())));
+            assertEquals(10, Fx.call(counts::getValue));
+            assertEquals("Generate", Fx.call(() -> ((Button) dialog.getScene().lookup("#hire")).getText()));
+        } finally {
+            Fx.run(dialog::close);
+        }
+    }
+
+    /** Generate in the company dialog fills the People tab with people who all work there. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void theCompanyDialogGeneratesPeopleWhoWorkThere() throws Exception {
+        selectTab(Kind.COMPANIES);
+        generate("10", "4");
+        org.tauasa.faux.model.Company company = Fx.call(() ->
+                (org.tauasa.faux.model.Company) selectedTable().getItems().get(2));
+        Fx.run(() -> row(2).fireEvent(click(2)));
+        Stage dialog = awaitDialog();
+        Fx.run(() -> {
+            ((ComboBox<Integer>) dialog.getScene().lookup("#hireCount")).setValue(25);
+            ((Button) dialog.getScene().lookup("#hire")).fire();
+        });
+        awaitDone();
+
+        assertFalse(Fx.call(dialog::isShowing), "the company dialog stayed open");
+        assertEquals("People", Fx.call(() -> node("#tabs", TabPane.class).getSelectionModel().getSelectedItem().getText()));
+        java.util.List<org.tauasa.faux.model.Person> people = Fx.call(() -> selectedTable().getItems().stream()
+                .map(p -> (org.tauasa.faux.model.Person) p).toList());
+        assertEquals(25, people.size());
+        for (org.tauasa.faux.model.Person person : people) {
+            assertEquals(company, person.employer());
+            assertTrue(person.email().endsWith("@" + company.domain()), person.email());
+        }
+        String seed = Fx.call(() -> seedField().getText());
+        assertEquals("25 people at " + company.name() + ", seed " + seed, status());
+        assertEquals(25, Fx.call(() -> count().getValue()));
+        assertEquals(MainView.MIXED, Fx.call(() -> node("#region", ComboBox.class).getValue()));
+
+        // The toolbar's Generate makes the same people, each with their own employer.
+        Fx.run(() -> node("#generate", Button.class).fire());
+        awaitDone();
+        assertEquals("25 people, seed " + seed, status());
+        java.util.List<org.tauasa.faux.model.Person> own = Fx.call(() -> selectedTable().getItems().stream()
+                .map(p -> (org.tauasa.faux.model.Person) p).toList());
+        assertEquals(people.stream().map(org.tauasa.faux.model.Person::name).toList(),
+                own.stream().map(org.tauasa.faux.model.Person::name).toList());
+    }
+
+    /** A person's employer opens that company's dialog, whose Generate closes both and fills the People tab. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void aPersonsEmployerOpensTheCompanyDialog() throws Exception {
+        selectTab(Kind.PEOPLE);
+        generate("20", "4");
+        org.tauasa.faux.model.Person first = Fx.call(() ->
+                (org.tauasa.faux.model.Person) selectedTable().getItems().get(0));
+        Fx.run(() -> row(0).fireEvent(click(2)));
+        Stage personDialog = awaitDialog();
+        Fx.run(() -> employerLink(personDialog).fire());
+        Stage companyDialog = awaitDialogOwnedBy(personDialog);
+        assertEquals("Company: " + first.employer().name(), Fx.call(companyDialog::getTitle));
+        assertEquals(first.employer().domain(), field(companyDialog, "domain").getText());
+
+        Fx.run(() -> {
+            ((ComboBox<Integer>) companyDialog.getScene().lookup("#hireCount")).setValue(10);
+            ((Button) companyDialog.getScene().lookup("#hire")).fire();
+        });
+        awaitDone();
+        assertFalse(Fx.call(companyDialog::isShowing), "the company dialog stayed open");
+        assertFalse(Fx.call(personDialog::isShowing), "the person dialog stayed open");
+        assertEquals(10, rowsOnSelectedTab());
+        assertTrue(status().startsWith("10 people at " + first.employer().name() + ", seed "), status());
+    }
+
+    /** Closing the employer's dialog leaves the person's open. */
+    @Test
+    void closingTheEmployersDialogLeavesThePersonsOpen() throws Exception {
+        selectTab(Kind.PEOPLE);
+        generate("10", "4");
+        Fx.run(() -> row(0).fireEvent(click(2)));
+        Stage personDialog = awaitDialog();
+        try {
+            Fx.run(() -> employerLink(personDialog).fire());
+            Stage companyDialog = awaitDialogOwnedBy(personDialog);
+            Fx.run(companyDialog::close);
+            assertTrue(Fx.call(personDialog::isShowing), "the person dialog closed");
+            assertEquals("10 people, seed 4", status());
+        } finally {
+            Fx.run(personDialog::close);
         }
     }
 
@@ -591,6 +848,27 @@ class MainViewTest {
         }
     }
 
+    /** The person dialog's Employer link. Call on the FX thread. */
+    private static javafx.scene.control.Hyperlink employerLink(Stage dialog) {
+        return (javafx.scene.control.Hyperlink) dialog.getScene().getRoot().lookup("#record-employer");
+    }
+
+    private Stage awaitDialogOwnedBy(Stage owner) throws Exception {
+        long deadline = System.nanoTime() + 5_000_000_000L;
+        while (true) {
+            java.util.List<Stage> open = Fx.call(() -> javafx.stage.Window.getWindows().stream()
+                    .filter(w -> w instanceof Stage && w.isShowing() && ((Stage) w).getOwner() == owner)
+                    .map(w -> (Stage) w).toList());
+            if (open.size() == 1) {
+                return open.get(0);
+            }
+            if (System.nanoTime() > deadline) {
+                throw new AssertionError("expected one dialog over " + owner.getTitle() + ", found " + open.size());
+            }
+            Thread.sleep(20);
+        }
+    }
+
     private static TextField field(Stage dialog, String key) throws Exception {
         return Fx.call(() -> (TextField) dialog.getScene().getRoot().lookup("#record-" + key));
     }
@@ -599,6 +877,11 @@ class MainViewTest {
         return new javafx.scene.input.MouseEvent(javafx.scene.input.MouseEvent.MOUSE_CLICKED, 5, 5, 5, 5,
                 javafx.scene.input.MouseButton.PRIMARY, count,
                 false, false, false, false, true, false, false, true, false, false, null);
+    }
+
+    @SuppressWarnings("unchecked")
+    private ComboBox<Integer> count() {
+        return node("#count", ComboBox.class);
     }
 
     @SuppressWarnings("unchecked")
@@ -616,8 +899,10 @@ class MainViewTest {
                 false, false, false, false, true, false, false, true, false, false, null);
     }
 
+    /** The selected tab's table: its content, or inside it when the tab has a pager. */
     private TableView<?> selectedTable() {
-        return (TableView<?>) node("#tabs", TabPane.class).getSelectionModel().getSelectedItem().getContent();
+        javafx.scene.Node content = node("#tabs", TabPane.class).getSelectionModel().getSelectedItem().getContent();
+        return content instanceof TableView<?> table ? table : (TableView<?>) content.lookup(".table-view");
     }
 
     private static void restoreClipboard(String saved) throws Exception {
@@ -815,7 +1100,7 @@ class MainViewTest {
 
     private void typeAndGenerate(String count, String seed) throws Exception {
         Fx.run(() -> {
-            node("#count", Spinner.class).getEditor().setText(count);
+            count().setValue(Integer.valueOf(count));
             seedField().setText(seed);
             node("#generate", Button.class).fire();
         });
@@ -838,6 +1123,8 @@ class MainViewTest {
             tabs.getTabs().stream().filter(t -> t.getUserData() == kind).findFirst()
                     .ifPresent(t -> tabs.getSelectionModel().select(t));
         });
+        // The Companies tab loads its list when first shown.
+        awaitDone();
     }
 
     private String status() throws Exception {
@@ -845,8 +1132,7 @@ class MainViewTest {
     }
 
     private int rowsOnSelectedTab() throws Exception {
-        return Fx.call(() -> ((TableView<?>) node("#tabs", TabPane.class)
-                .getSelectionModel().getSelectedItem().getContent()).getItems().size());
+        return Fx.call(() -> selectedTable().getItems().size());
     }
 
     private <N> N node(String id, Class<N> type) {

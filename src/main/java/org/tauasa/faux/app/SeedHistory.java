@@ -29,9 +29,12 @@ final class SeedHistory {
             return new Run(seed, request.count(), request.region(), request.realCompanies());
         }
 
-        /** "25 names, Mixed", "10 people, JPN, real companies", "8 companies, real". */
+        /**
+         * "25 names, Mixed", "10 people, JPN, real companies", "every company, real". Companies
+         * show every one, so their count doesn't apply.
+         */
         String describe(Kind kind) {
-            StringBuilder text = new StringBuilder(kind.count(count));
+            StringBuilder text = new StringBuilder(kind == Kind.COMPANIES ? "every company" : kind.count(count));
             if (kind != Kind.COMPANIES) {
                 text.append(", ").append(region == null ? MainView.MIXED : region.name());
             }

@@ -87,14 +87,14 @@ class ColumnsTest {
     void namesAndPeopleSortFirstByLastNameCompaniesByName() {
         assertEquals("Last name", Columns.defaultSort(Kind.NAMES));
         assertEquals("Last name", Columns.defaultSort(Kind.PEOPLE));
-        assertEquals("Name", Columns.defaultSort(Kind.COMPANIES));
+        assertEquals(null, Columns.defaultSort(Kind.COMPANIES), "companies open in their seed's order");
 
         // The default column really holds the last name, not just a title.
         Column<Person> lastName = column(Columns.people(TODAY), Columns.defaultSort(Kind.PEOPLE));
         service.people(request).rows().forEach(p -> assertEquals(p.lastName(), lastName.valueOf(p)));
         Column<Name> nameLast = column(Columns.names(), Columns.defaultSort(Kind.NAMES));
         service.names(request).rows().forEach(n -> assertEquals(n.lastName(), nameLast.valueOf(n)));
-        Column<Company> companyName = column(Columns.companies(), Columns.defaultSort(Kind.COMPANIES));
+        Column<Company> companyName = column(Columns.companies(), Columns.COMPANY_NAME);
         service.companies(request).rows().forEach(c -> assertEquals(c.name(), companyName.valueOf(c)));
     }
 

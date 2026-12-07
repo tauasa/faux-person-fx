@@ -26,8 +26,8 @@ public enum Kind {
         return Character.toUpperCase(singular.charAt(0)) + singular.substring(1);
     }
 
-    /** "1 name", "2 names". */
+    /** "1 name", "2 names", "4,000 companies". */
     public String count(int n) {
-        return n + " " + (n == 1 ? singular : plural);
+        return CountChoices.label(n) + " " + (n == 1 ? singular : plural);
     }
 }
