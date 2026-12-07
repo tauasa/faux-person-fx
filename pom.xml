@@ -17,7 +17,7 @@
   <packaging>jar</packaging>
 
   <name>faux-person-fx</name>
-  <description>A desktop app that generates random names, companies and people with faux-person and shows them in sortable tables.</description>
+  <description>A desktop app that uses the faux-person library to generate random names and people.</description>
 
   <licenses>
     <license>
