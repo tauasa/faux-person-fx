@@ -26,6 +26,63 @@ class FauxServiceTest {
         assertEquals(42L, service.people(request).seed());
     }
 
+    /** Hired people are the same people, each working for the one company, with their email at its domain. */
+    @Test
+    void hireGivesEveryoneTheSameEmployer() {
+        GenerateRequest request = new GenerateRequest(40, Region.JPN, 9L, false);
+        Company acme = service.companies(new GenerateRequest(1, null, 3L, false)).rows().get(0);
+        Generated<Person> own = service.people(request);
+        Generated<Person> hired = service.hire(request, acme);
+        assertEquals(own.seed(), hired.seed());
+        assertEquals(own.rows().size(), hired.rows().size());
+        for (int i = 0; i < own.rows().size(); i++) {
+            Person before = own.rows().get(i);
+            Person after = hired.rows().get(i);
+            assertEquals(acme, after.employer());
+            assertEquals(before.name(), after.name());
+            assertEquals(before.address(), after.address());
+            assertEquals(before.phone(), after.phone());
+            assertEquals(before.email().substring(0, before.email().indexOf('@')) + "@" + acme.domain(),
+                    after.email());
+        }
+    }
+
+    /** Every company once, in faux-person-web's order for the seed: all() shuffled by java.util.Random. */
+    @Test
+    void companiesAreEveryCompanyInTheSeedsOrder() {
+        List<Company> all = org.tauasa.faux.CompanyGenerator.builder().realCompanies(false).build().all();
+        List<Company> expected = new java.util.ArrayList<>(all);
+        java.util.Collections.shuffle(expected, new java.util.Random(12L));
+        Generated<Company> shown = service.companies(new GenerateRequest(5, Region.JPN, 12L, false));
+        assertEquals(expected, shown.rows());
+        assertEquals(12L, shown.seed());
+        assertNotEquals(shown.rows(), service.companies(new GenerateRequest(5, null, 13L, false)).rows());
+        assertTrue(all.size() > 5000, "expected every company, got " + all.size());
+    }
+
+    /** The name filter keeps companies whose name starts with it, in any case, in the same order. */
+    @Test
+    void theNameFilterKeepsNamesStartingWithIt() {
+        List<Company> every = service.companies(new GenerateRequest(1, null, 12L, false)).rows();
+        List<Company> ora = service.companies(new GenerateRequest(1, null, 12L, false, "  oRa ")).rows();
+        assertEquals(every.stream().filter(c -> c.name().toLowerCase().startsWith("ora")).toList(), ora);
+        assertTrue(!ora.isEmpty(), "no company starts with Ora");
+        assertEquals(List.of(), service.companies(new GenerateRequest(1, null, 12L, false, "zzzzqx")).rows());
+    }
+
+    @Test
+    void aBlankNameIsNoFilterAndALongOneIsRefused() {
+        assertEquals(null, new GenerateRequest(1, null, 1L, false, "   ").name());
+        assertEquals("Ora", new GenerateRequest(1, null, 1L, false, " Ora ").name());
+        assertThrows(IllegalArgumentException.class,
+                () -> new GenerateRequest(1, null, 1L, false, "x".repeat(GenerateRequest.MAX_NAME + 1)));
+    }
+
+    @Test
+    void emailAtKeepsTheLocalPart() {
+        assertEquals("jo.lee12@hartwall.example", FauxService.emailAt("jo.lee12@acme.example", "hartwall.example"));
+    }
+
     @Test
     void differentSeedsGiveDifferentRows() {
         assertNotEquals(
@@ -46,7 +103,6 @@ class FauxServiceTest {
     @Test
     void countIsHonored() {
         assertEquals(1, service.names(new GenerateRequest(1, null, 7L, false)).rows().size());
-        assertEquals(77, service.companies(new GenerateRequest(77, null, 7L, false)).rows().size());
         assertEquals(1000, service.people(new GenerateRequest(1000, null, 7L, false)).rows().size());
     }
 

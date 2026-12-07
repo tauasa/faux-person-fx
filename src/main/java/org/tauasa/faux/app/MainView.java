@@ -33,10 +33,10 @@ import javafx.scene.control.MenuBar;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.SeparatorMenuItem;
-import javafx.scene.control.Spinner;
-import javafx.scene.control.SpinnerValueFactory;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
+import javafx.scene.control.TextField;
+import javafx.scene.control.TextFormatter;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.control.Tooltip;
 import javafx.scene.control.ToggleGroup;
@@ -56,9 +56,12 @@ import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import javafx.scene.shape.SVGPath;
 import javafx.util.Duration;
+import javafx.stage.Window;
 import javafx.util.StringConverter;
 
 import org.springframework.stereotype.Component;
+import org.tauasa.faux.model.Company;
+import org.tauasa.faux.model.Person;
 
 /**
  * The window. Its controls are built in {@link #show(Stage)}, on the FX
@@ -86,9 +89,17 @@ public class MainView {
     private final ToggleGroup appearanceGroup = new ToggleGroup();
 
     private final Map<Kind, Sheet<?>> sheets = new EnumMap<>(Kind.class);
+    /** The People tab's sheet, typed, for the company dialog's Generate. */
+    private Sheet<Person> peopleSheet;
     private TabPane tabs;
-    private Spinner<Integer> count;
+    private ComboBox<Integer> count;
     private ComboBox<String> region;
+    private Label countLabel;
+    private Label regionLabel;
+    private Label nameLabel;
+    /** The Companies tab's name filter: only companies whose name starts with it. */
+    private TextField nameFilter;
+    private MenuItem generateItem;
     private ComboBox<String> seed;
     private Button randomSeed;
     private CheckBox realCompanies;
@@ -133,7 +144,8 @@ public class MainView {
         this.openLink = openLink;
         sheets.put(Kind.NAMES, new Sheet<>(Kind.NAMES, Columns.names(), service::names));
         sheets.put(Kind.COMPANIES, new Sheet<>(Kind.COMPANIES, Columns.companies(), service::companies));
-        sheets.put(Kind.PEOPLE, new Sheet<>(Kind.PEOPLE, Columns.people(LocalDate.now()), service::people));
+        peopleSheet = new Sheet<>(Kind.PEOPLE, Columns.people(LocalDate.now()), service::people);
+        sheets.put(Kind.PEOPLE, peopleSheet);
         if (historyFile != null) {
             historyFile.load().forEach((kind, runs) -> sheets.get(kind).history.restore(runs));
         }
@@ -145,7 +157,7 @@ public class MainView {
         tabs.setId("tabs");
         for (Kind kind : TAB_ORDER) {
             Sheet<?> sheet = sheets.get(kind);
-            Tab tab = new Tab(sheet.kind.title(), sheet.table.view());
+            Tab tab = new Tab(sheet.kind.title(), sheet.table.node());
             tab.setClosable(false);
             tab.setUserData(sheet.kind);
             tabs.getTabs().add(tab);
@@ -153,6 +165,7 @@ public class MainView {
         tabs.getSelectionModel().selectedItemProperty().addListener((obs, was, now) -> {
             refreshControls();
             showSeedOf(selected());
+            loadCompaniesOnce();
         });
         for (Sheet<?> sheet : sheets.values()) {
             sheet.table.view().getSelectionModel().getSelectedIndices()
@@ -196,37 +209,10 @@ public class MainView {
     }
 
     private HBox toolbar() {
-        SpinnerValueFactory.IntegerSpinnerValueFactory counts = new SpinnerValueFactory.IntegerSpinnerValueFactory(
-                1, properties.maxCount(), properties.defaultCount());
-        // The stock converter throws on text that isn't a number. This keeps
-        // the last good value instead; generate() reports the bad text.
-        counts.setConverter(new StringConverter<>() {
-            @Override
-            public String toString(Integer n) {
-                return n == null ? "" : n.toString();
-            }
-
-            @Override
-            public Integer fromString(String text) {
-                try {
-                    return Integer.valueOf(text.strip());
-                } catch (NumberFormatException e) {
-                    return counts.getValue();
-                }
-            }
-        });
-        count = new Spinner<>(counts);
+        // A menu of counts, the same ones as the company dialog's, with the default among them.
+        count = countMenu(CountChoices.with(properties.maxCount(), properties.defaultCount()),
+                properties.defaultCount());
         count.setId("count");
-        count.setEditable(true);
-        count.setPrefWidth(110);
-        // The spinner's editor keeps Enter for itself, so the default button
-        // never sees it there. Generate from here too.
-        count.getEditor().addEventFilter(KeyEvent.KEY_PRESSED, e -> {
-            if (e.getCode() == KeyCode.ENTER) {
-                generate();
-                e.consume();
-            }
-        });
 
         region = new ComboBox<>();
         region.setId("region");
@@ -281,11 +267,19 @@ public class MainView {
             seed.getEditor().clear();
         });
 
+        // Companies only: Enter here reaches the default button, Filter.
+        nameFilter = new TextField();
+        nameFilter.setId("nameFilter");
+        nameFilter.setPromptText("starts with");
+        nameFilter.setPrefColumnCount(14);
+        nameFilter.setTextFormatter(new TextFormatter<String>(
+                change -> change.getControlNewText().length() <= GenerateRequest.MAX_NAME ? change : null));
+
         realCompanies = new CheckBox("Real companies");
         realCompanies.setId("realCompanies");
 
-        // The default button takes Enter everywhere but the count and seed boxes,
-        // which keep Enter for themselves and so call generate() directly.
+        // The default button takes Enter everywhere but the seed box, which
+        // keeps Enter for itself and so calls generate() directly.
         generate = new Button("Generate");
         generate.setId("generate");
         generate.setDefaultButton(true);
@@ -302,17 +296,45 @@ public class MainView {
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         HBox bar = new HBox(8,
-                new Label("Count"), count,
-                new Label("Region"), region,
+                countLabel = new Label("Count"), count,
+                regionLabel = new Label("Region"), region,
                 new Label("Seed"), seed, randomSeed,
-                realCompanies, spacer, generate, clear);
+                // The Companies tab's name box sits beside the button it goes with, Filter.
+                realCompanies, spacer, nameLabel = new Label("Name"), nameFilter, generate, clear);
         bar.setAlignment(Pos.CENTER_LEFT);
         bar.setPadding(new Insets(8));
         return bar;
     }
 
+    /** A menu of counts, shown as "1,000", with {@code selected} chosen. */
+    private static ComboBox<Integer> countMenu(List<Integer> counts, int selected) {
+        ComboBox<Integer> menu = new ComboBox<>(javafx.collections.FXCollections.observableArrayList(counts));
+        menu.setConverter(new StringConverter<>() {
+            @Override
+            public String toString(Integer n) {
+                return n == null ? "" : CountChoices.label(n);
+            }
+
+            @Override
+            public Integer fromString(String text) {
+                return Integer.valueOf(text.replace(",", "").strip());
+            }
+        });
+        menu.setValue(selected);
+        return menu;
+    }
+
+    /** Chooses a count on the Count menu, adding it in order when the menu doesn't have it. */
+    private void setCount(int n) {
+        if (!count.getItems().contains(n)) {
+            count.getItems().add(n);
+            javafx.collections.FXCollections.sort(count.getItems());
+        }
+        count.setValue(n);
+    }
+
     private MenuBar menuBar() {
-        MenuItem generateItem = item("menuGenerate", "Generate", KeyCode.G, e -> generate());
+        generateItem = item("menuGenerate", "Generate", KeyCode.G, e -> generate());
         generateItem.disableProperty().bind(generate.disableProperty());
         save = item("menuSave", "Save\u2026", KeyCode.S, e -> chooseAndSave());
         MenuItem exit = item("menuExit", "Exit", null, e -> {
@@ -403,16 +425,13 @@ public class MainView {
     }
 
     /**
-     * The text box with focus, if any. An editable combo box or spinner is
-     * reported as focused itself, not its editor, so look inside those.
+     * The text box with focus, if any. An editable combo box is reported as
+     * focused itself, not its editor, so look inside it.
      */
     private Node focusedText() {
         Node focus = stage.getScene() == null ? null : stage.getScene().getFocusOwner();
         if (focus instanceof ComboBox<?> box && box.isEditable()) {
             return box.getEditor();
-        }
-        if (focus instanceof Spinner<?> spinner && spinner.isEditable()) {
-            return spinner.getEditor();
         }
         return focus instanceof TextInputControl ? focus : null;
     }
@@ -609,7 +628,8 @@ public class MainView {
                     readCount(),
                     MIXED.equals(region.getValue()) ? null : org.tauasa.faux.model.Region.valueOf(region.getValue()),
                     GenerateRequest.parseSeed(seed.getEditor().getText()),
-                    realCompanies.isSelected());
+                    realCompanies.isSelected(),
+                    sheet.kind == Kind.COMPANIES ? nameFilter.getText() : null);
         } catch (IllegalArgumentException e) {
             status.setText(e.getMessage());
             return;
@@ -617,19 +637,12 @@ public class MainView {
         sheet.generate(request);
     }
 
-    /** The spinner only takes typed text on Enter or focus loss, so read the text here. */
+    /** The Count menu's choice, checked against {@code max-count}. */
     private int readCount() {
-        String text = count.getEditor().getText().strip();
-        int n;
-        try {
-            n = Integer.parseInt(text);
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("Count must be a whole number from 1 to " + properties.maxCount());
-        }
-        if (n < 1 || n > properties.maxCount()) {
+        Integer n = count.getValue();
+        if (n == null || n < 1 || n > properties.maxCount()) {
             throw new IllegalArgumentException("Count must be from 1 to " + properties.maxCount());
         }
-        count.getValueFactory().setValue(n);
         return n;
     }
 
@@ -655,11 +668,18 @@ public class MainView {
     private void applyRun(SeedHistory.Run run) {
         String text = Long.toString(run.seed());
         seed.getEditor().setText(text);
-        count.getValueFactory().setValue(run.count());
-        count.getEditor().setText(Integer.toString(run.count()));
-        region.getSelectionModel().select(run.region() == null ? MIXED : run.region().name());
+        // Companies have no count or region: leave the other tabs' as they are.
+        if (selected().kind != Kind.COMPANIES) {
+            setCount(run.count());
+            region.getSelectionModel().select(run.region() == null ? MIXED : run.region().name());
+        }
         realCompanies.setSelected(run.realCompanies());
-        status.setText("Seed " + text + " chosen: " + run.describe(selected().kind) + ". Press Generate to make it again.");
+        // The history keeps no name filter, so a Companies run comes back with every company.
+        if (selected().kind == Kind.COMPANIES) {
+            nameFilter.clear();
+        }
+        status.setText("Seed " + text + " chosen: " + run.describe(selected().kind) + ". Press "
+                + generate.getText() + " to make it again.");
     }
 
     private Sheet<?> selected() {
@@ -667,9 +687,36 @@ public class MainView {
         return sheets.get((Kind) tab.getUserData());
     }
 
+    /**
+     * The Companies tab lists every company as soon as it's first shown, in
+     * the order of the seed its box shows, or a new one.
+     */
+    private void loadCompaniesOnce() {
+        Sheet<?> sheet = selected();
+        if (sheet.kind == Kind.COMPANIES && !sheet.loaded && !sheet.running) {
+            generate();
+        }
+    }
+
+    /** Shows a control and gives it room, or hides it and takes the room back. */
+    private static void show(Node node, boolean shown) {
+        node.setVisible(shown);
+        node.setManaged(shown);
+    }
+
     private void refreshControls() {
         Sheet<?> sheet = selected();
-        region.setDisable(sheet.kind == Kind.COMPANIES);
+        // Companies show every one, filtered by name: no count or region, and Filter for Generate.
+        boolean companies = sheet.kind == Kind.COMPANIES;
+        for (Node node : List.of(countLabel, count, regionLabel, region)) {
+            show(node, !companies);
+        }
+        show(nameLabel, companies);
+        show(nameFilter, companies);
+        generate.setText(companies ? "Filter" : "Generate");
+        if (generateItem != null) {
+            generateItem.setText(companies ? "Filter" : "Generate");
+        }
         realCompanies.setDisable(sheet.kind == Kind.NAMES);
         generate.setDisable(sheet.running);
         clear.setDisable(sheet.running || sheet.table.size() == 0);
@@ -690,6 +737,67 @@ public class MainView {
         }
     }
 
+    /**
+     * A company in a modal dialog of its own: its fields, then a menu of
+     * counts and Generate, which makes that many people who all work there,
+     * on the People tab.
+     *
+     * @param owner      the window it belongs to and blocks: the main window, or a person's dialog
+     * @param company    the company
+     * @param closeOwner closes the owner too, when it's a dialog, once Generate is pressed
+     */
+    private void openCompany(Window owner, Company company, Runnable closeOwner) {
+        ComboBox<Integer> hireCount = countMenu(CountChoices.upTo(properties.maxCount()),
+                CountChoices.upTo(properties.maxCount()).get(0));
+        hireCount.setId("hireCount");
+        Label generateLabel = new Label("Generate");
+        generateLabel.setLabelFor(hireCount);
+        Button hire = new Button("Generate");
+        hire.setId("hire");
+        hire.setDefaultButton(true);
+        Region gap = new Region();
+        HBox.setHgrow(gap, Priority.ALWAYS);
+        HBox footer = new HBox(8, generateLabel, hireCount, new Label("People"), gap, hire);
+        footer.setAlignment(Pos.CENTER_LEFT);
+
+        Label busy = new Label();
+        busy.setId("hireBusy");
+        busy.setWrapText(true);
+        busy.setManaged(false);
+        VBox foot = new VBox(6, footer, busy);
+        Dialog<Void> dialog = RecordDialog.create(owner, Kind.COMPANIES, company.name(), Columns.companies(),
+                company, Map.of(), foot);
+        hire.setOnAction(e -> {
+            // The People tab can make one run at a time: say so and keep the dialogs open.
+            if (peopleSheet.running) {
+                busy.setText("People are still generating. Try again when they're done.");
+                busy.setManaged(true);
+                return;
+            }
+            dialog.close();
+            closeOwner.run();
+            hire(company, hireCount.getValue());
+        });
+        dialog.show();
+    }
+
+    /**
+     * Shows the People tab and generates {@code n} people, Mixed and on a
+     * new seed, who all work for {@code company}. The toolbar is set to the
+     * same count, region and seed, so its Generate remakes the same people,
+     * each with their own employer.
+     */
+    private void hire(Company company, int n) {
+        tabs.getTabs().stream().filter(t -> t.getUserData() == Kind.PEOPLE).findFirst()
+                .ifPresent(t -> tabs.getSelectionModel().select(t));
+        setCount(n);
+        region.getSelectionModel().select(MIXED);
+        seed.setValue(null);
+        seed.getEditor().clear();
+        GenerateRequest request = new GenerateRequest(n, null, null, realCompanies.isSelected());
+        peopleSheet.generate(request, r -> service.hire(r, company), company.name());
+    }
+
     /** One tab: its table, how it generates, and the state behind its status line. */
     private final class Sheet<T> {
         final Kind kind;
@@ -700,10 +808,21 @@ public class MainView {
         boolean running;
         int pending;
         String error;
+        /** The company everyone works for, when the company dialog made them; otherwise {@code null}. */
+        String workplace;
+        /** The name filter the rows were made with, or {@code null}. */
+        String filter;
+        /** Whether it has generated, or been asked to, since the window opened. */
+        boolean loaded;
 
         Sheet(Kind kind, List<Column<T>> columns, Function<GenerateRequest, Generated<T>> generator) {
             this.kind = kind;
-            this.table = new ResultsTable<>(columns, Columns.defaultSort(kind));
+            // Companies and people come in thousands, so they show a page at a time.
+            this.table = new ResultsTable<>(columns, Columns.defaultSort(kind),
+                    kind == Kind.COMPANIES || kind == Kind.PEOPLE);
+            if (kind == Kind.COMPANIES) {
+                table.setPlaceholder("Nothing yet. Press Filter.");
+            }
             if (kind == Kind.COMPANIES || kind == Kind.PEOPLE) {
                 table.setOnRowOpen(this::open);
             }
@@ -711,14 +830,27 @@ public class MainView {
         }
 
         void generate(GenerateRequest request) {
+            generate(request, generator, null);
+        }
+
+        /**
+         * Generates in the background, then shows the rows.
+         *
+         * @param how       makes the rows
+         * @param workplace the company everyone works for, for the status line, or {@code null}
+         */
+        void generate(GenerateRequest request, Function<GenerateRequest, Generated<T>> how, String workplace) {
             Task<Generated<T>> task = new Task<>() {
                 @Override
                 protected Generated<T> call() {
-                    return generator.apply(request);
+                    return how.apply(request);
                 }
             };
             task.setOnSucceeded(e -> {
                 Generated<T> result = task.getValue();
+                if (kind == Kind.COMPANIES) {
+                    table.setPlaceholder(request.name() == null ? "No companies." : "No Matches");
+                }
                 table.setRows(result.rows());
                 seed = result.seed();
                 history.add(SeedHistory.Run.of(request, result.seed()));
@@ -737,15 +869,31 @@ public class MainView {
             running = true;
             pending = request.count();
             error = null;
+            this.workplace = workplace;
+            filter = request.name();
+            loaded = true;
             refreshControls();
             Thread worker = new Thread(task, "faux-generate");
             worker.setDaemon(true);
             worker.start();
         }
 
-        /** A double-clicked row, in a modal dialog of its own. */
+        /**
+         * A double-clicked row, in a modal dialog of its own. A company's
+         * dialog can generate people who work there; a person's employer
+         * opens that company's.
+         */
         void open(T row) {
-            Dialog<Void> dialog = RecordDialog.create(stage, kind, heading(row), table.columns(), row);
+            if (row instanceof Company company) {
+                openCompany(stage, company, () -> { });
+                return;
+            }
+            Map<String, Consumer<Dialog<Void>>> links = Map.of();
+            if (row instanceof Person person) {
+                links = Map.of("Employer", personDialog -> openCompany(
+                        personDialog.getDialogPane().getScene().getWindow(), person.employer(), personDialog::close));
+            }
+            Dialog<Void> dialog = RecordDialog.create(stage, kind, heading(row), table.columns(), row, links, null);
             // show(), not showAndWait(): it's modal either way, and the FX thread stays free.
             dialog.show();
         }
@@ -764,19 +912,29 @@ public class MainView {
             table.clear();
             seed = null;
             error = null;
+            workplace = null;
+            filter = null;
+            if (kind == Kind.COMPANIES) {
+                table.setPlaceholder("Nothing yet. Press Filter.");
+            }
         }
 
         String describe() {
             if (running) {
-                return "Generating " + kind.count(pending) + "...";
+                return kind == Kind.COMPANIES ? "Generating the company list..."
+                        : "Generating " + kind.count(pending) + "...";
             }
             if (error != null) {
                 return error;
             }
+            if (table.size() == 0 && filter != null && seed != null) {
+                return "No companies start with \"" + filter + "\".";
+            }
             if (table.size() == 0) {
                 return "No " + kind.title().toLowerCase() + " yet.";
             }
-            return kind.count(table.size()) + ", seed " + seed;
+            return kind.count(table.size()) + (workplace == null ? "" : " at " + workplace)
+                    + (filter == null ? "" : " starting with \"" + filter + "\"") + ", seed " + seed;
         }
 
         /** The seed {@link #describe()} shows, or {@code null} when it shows none. */
