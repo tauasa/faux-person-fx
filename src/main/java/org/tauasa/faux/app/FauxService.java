@@ -95,7 +95,7 @@ public class FauxService {
     public Generated<Person> hire(GenerateRequest request, Company employer) {
         Generated<Person> people = people(request);
         return new Generated<>(people.rows().stream().map(p -> new Person(p.name(), p.gender(), p.region(),
-                p.dateOfBirth(), emailAt(p.email(), employer.domain()), p.phone(), p.address(), employer))
+                p.dateOfBirth(), emailAt(p.email(), employer.domain()), p.phone(), p.address(), employer, p.jobTitle()))
                 .toList(), people.seed());
     }
 

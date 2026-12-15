@@ -42,6 +42,7 @@ class ColumnsTest {
         m.put("State", text(p -> p.address().state()));
         m.put("Postal code", text(p -> p.address().postalCode()));
         m.put("Country", text(p -> p.address().country()));
+        m.put("Job title", text(Person::jobTitle));
         m.put("Employer", text(p -> p.employer().name()));
         m.put("Employer city", text(p -> p.employer().address().city()));
         m.put("Employer state", text(p -> p.employer().address().state()));
@@ -118,6 +119,7 @@ class ColumnsTest {
                 Map.entry("address.state", "State"),
                 Map.entry("address.postalCode", "Postal code"),
                 Map.entry("address.country", "Country"),
+                Map.entry("jobTitle", "Job title"),
                 Map.entry("employer.name", "Employer"),
                 Map.entry("employer.address.city", "Employer city"),
                 Map.entry("employer.address.state", "Employer state"),
