@@ -10,7 +10,7 @@ that sort by any column.
 | Package | `org.tauasa.faux.app` |
 | Java | 17 (`maven.compiler.release=17`) |
 | Build | Maven, with `spring-boot-starter-parent` |
-| Dependencies | `org.tauasa:faux-person:0.8.0`, Spring Boot 4.2 (core only, no web server), JavaFX 21 LTS (`javafx-controls`). Spring Boot's test starter at test scope |
+| Dependencies | `org.tauasa:faux-person:0.9.0`, Spring Boot 4.2 (core only, no web server), JavaFX 21 LTS (`javafx-controls`). Spring Boot's test starter at test scope |
 | Status | Draft, 2026-11-21 |
 
 ## Goals
@@ -252,7 +252,7 @@ A modal dialog, owned by the window, showing:
 |---|---|---|
 | Names | First name, Last name, Native name | Last name |
 | Companies | Name, City, State, Country, Domain | none: the seed's order |
-| People | First name, Last name, Native name, Gender, Region, Date of birth, Age, Email, Phone, Street, City, State, Postal code, Country, Employer, Employer city, Employer state, Employer country, Employer domain | Last name |
+| People | First name, Last name, Native name, Gender, Region, Date of birth, Age, Email, Phone, Street, City, State, Postal code, Country, Job title, Employer, Employer city, Employer state, Employer country, Employer domain | Last name |
 
 Native name is the whole name in its own script, as faux-person gives it:
 Hangul for South Korean names (전영민), and from 0.4.0 kanji, Cyrillic, Greek,

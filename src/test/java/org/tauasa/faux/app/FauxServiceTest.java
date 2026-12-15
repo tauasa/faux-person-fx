@@ -42,6 +42,7 @@ class FauxServiceTest {
             assertEquals(before.name(), after.name());
             assertEquals(before.address(), after.address());
             assertEquals(before.phone(), after.phone());
+            assertEquals(before.jobTitle(), after.jobTitle());
             assertEquals(before.email().substring(0, before.email().indexOf('@')) + "@" + acme.domain(),
                     after.email());
         }

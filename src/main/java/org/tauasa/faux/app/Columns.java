@@ -71,6 +71,7 @@ public final class Columns {
                 new Column<>("State", p -> p.address().state()),
                 new Column<>("Postal code", p -> p.address().postalCode()),
                 new Column<>("Country", p -> p.address().country()),
+                new Column<>("Job title", Person::jobTitle),
                 new Column<>("Employer", p -> p.employer().name()),
                 new Column<>("Employer city", p -> p.employer().address().city()),
                 new Column<>("Employer state", p -> p.employer().address().state()),
