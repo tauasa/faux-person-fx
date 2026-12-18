@@ -10,9 +10,11 @@ import org.springframework.stereotype.Service;
 import org.tauasa.faux.CompanyGenerator;
 import org.tauasa.faux.NameGenerator;
 import org.tauasa.faux.PersonGenerator;
+import org.tauasa.faux.VenueGenerator;
 import org.tauasa.faux.model.Company;
 import org.tauasa.faux.model.Name;
 import org.tauasa.faux.model.Person;
+import org.tauasa.faux.model.Venue;
 
 /** Turns a {@link GenerateRequest} into rows, through faux-person. */
 @Service
@@ -71,6 +73,43 @@ public class FauxService {
 
     private List<Company> realCompanies;
     private List<Company> markedCompanies;
+
+    /**
+     * Every venue faux-person has, once each, as {@link #companies} lists
+     * companies: shuffled by the seed, in faux-person-web's order for it, and
+     * keeping those whose name starts with the request's name. The request's
+     * real switch gives real venue names and websites. Its count and region
+     * don't apply.
+     */
+    public Generated<Venue> venues(GenerateRequest request) {
+        long seed = request.seed() != null ? request.seed() : ThreadLocalRandom.current().nextLong();
+        List<Venue> shuffled = new ArrayList<>(allVenues(request.realCompanies()));
+        Collections.shuffle(shuffled, new Random(seed));
+        String name = request.name();
+        if (name != null) {
+            shuffled.removeIf(v -> !v.name().regionMatches(true, 0, name, 0, name.length()));
+        }
+        return new Generated<>(shuffled, seed);
+    }
+
+    /** Every venue once, in faux-person's order, marked unless {@code real}. Made once each way. */
+    private List<Venue> allVenues(boolean real) {
+        synchronized (this) {
+            if (real) {
+                if (realVenues == null) {
+                    realVenues = VenueGenerator.builder().realVenues(true).build().all();
+                }
+                return realVenues;
+            }
+            if (markedVenues == null) {
+                markedVenues = VenueGenerator.builder().realVenues(false).build().all();
+            }
+            return markedVenues;
+        }
+    }
+
+    private List<Venue> realVenues;
+    private List<Venue> markedVenues;
 
     /** Generates people. */
     public Generated<Person> people(GenerateRequest request) {

@@ -1,8 +1,8 @@
 # faux-person-fx
 
 A desktop app that generates random names and people with
-[faux-person](https://github.com/tauasa/faux-person), lists every company it
-has, and shows them in tables you can sort by any column. Built with Java 17,
+[faux-person](https://github.com/tauasa/faux-person), lists every company and
+event venue it has, and shows them in tables you can sort by any column. Built with Java 17,
 Spring Boot and JavaFX.
 
 ![Screenshot](screenshot.png)
@@ -70,7 +70,7 @@ expected for a classpath jar and does no harm.
 
 ## Use it
 
-1. Pick a tab: **Names**, **Companies** or **People**.
+1. Pick a tab: **Names**, **Companies**, **Venues** or **People**.
 2. Choose a **Count**, from 10 to 5,000 (or fewer, when `max-count` is
    lower), and for names or people a **Region** (`Mixed` draws from all of
    them).
@@ -106,6 +106,15 @@ seed and the real-companies switch, not the name filter: choosing a past
 Companies seed empties the Name box, so Filter lists every company in that
 seed's order.
 
+The **Venues** tab works the same way for faux-person's 18,073 event venues
+in the Americas, Europe and Asia: convention centers, arenas, concert halls,
+theatres and the like. Each has its kind, street where the data has one,
+city, state (US only), postal code, country, coordinates, website, capacity
+(0 where the data doesn't say) and a short description. There the switch
+reads **Real venues**: ticked, real venue names and websites; left off,
+`[faux]` names and websites under `.example`. Double-click a venue to see
+every field in a dialog.
+
 ### Menus
 
 The menu bar is at the top of the window, on every platform. Shortcuts use
@@ -119,7 +128,7 @@ Cmd on macOS and Ctrl elsewhere.
 | Edit | Copy (Shortcut+C) | Copies the selected rows, with a header line, as tab-separated text that pastes into a spreadsheet as columns. In a text box, copies its text instead |
 | Edit | Select All (Shortcut+A) | Selects every row in the tab, or all the text in a text box |
 | Edit | Clear Tab | Same as the Clear button |
-| View | People, Companies, Names (Shortcut+1, 2, 3) | Switches tab. The tabs run in the same order, and the window opens on People |
+| View | People, Companies, Venues, Names (Shortcut+1, 2, 3, 4) | Switches tab. The tabs run in the same order, and the window opens on People |
 | View | Appearance > Light, Dark, System | Switches the look of the whole app, dialogs included. System follows your operating system's light or dark setting, and checks it again when the window comes back to the front. The choice is remembered |
 | Help | About faux-person-fx | The version, the license, the licenses of what it's built with, and links to the GitHub project and tauasa.org |
 
@@ -155,7 +164,7 @@ Sheets read them as they are.
 The People tab shows a page at a time too, with the same pager below it:
 sorting sorts every person, and Save writes them all.
 
-Double-click a row on the Companies or People tab to see that record on its
+Double-click a row on the Companies, Venues or People tab to see that record on its
 own, in a dialog listing every field. The values can be selected and copied.
 A company's dialog ends with **Generate [10] People**: choose how many and
 press Generate, and the People tab fills with that many people who all work
@@ -164,7 +173,7 @@ link that opens that company's dialog.
 
 Click a column header to sort by it, again to reverse it, and shift-click to
 add another sort key. Names and people open sorted by last name, and
-companies in their seed's order.
+companies and venues in their seed's order.
 
 ## Settings
 

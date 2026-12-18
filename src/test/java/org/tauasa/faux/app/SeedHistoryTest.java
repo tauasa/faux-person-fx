@@ -53,6 +53,8 @@ class SeedHistoryTest {
                 new SeedHistory.Run(1, 1, Region.JPN, true).describe(Kind.PEOPLE));
         assertEquals("every company, real", new SeedHistory.Run(1, 8, Region.JPN, true).describe(Kind.COMPANIES));
         assertEquals("every company", new SeedHistory.Run(1, 8, null, false).describe(Kind.COMPANIES));
+        assertEquals("every venue, real", new SeedHistory.Run(1, 8, Region.JPN, true).describe(Kind.VENUES));
+        assertEquals("every venue", new SeedHistory.Run(1, 8, null, false).describe(Kind.VENUES));
     }
 
     private static List<Long> seeds(SeedHistory history) {

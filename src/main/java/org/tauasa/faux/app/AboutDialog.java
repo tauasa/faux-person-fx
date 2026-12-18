@@ -37,7 +37,7 @@ final class AboutDialog {
         Label version = new Label("Version " + about.version());
         version.setId("aboutVersion");
 
-        Label description = wrapped("Generates random names, companies and people with faux-person, "
+        Label description = wrapped("Generates random names, companies, venues and people with faux-person, "
                 + "and shows them in tables you can sort by any column.");
 
         Hyperlink link = new Hyperlink(About.PROJECT_URL);
@@ -59,7 +59,7 @@ final class AboutDialog {
                 + "(EPL 2.0 or GPL v2 with the Classpath Exception).");
         builtWith.setId("aboutBuiltWith");
 
-        Label data = wrapped("Name, company and place data comes from faux-person, which built it from "
+        Label data = wrapped("Name, company, venue and place data comes from faux-person, which built it from "
                 + "Wikidata (CC0 1.0); GeoNames (geonames.org), under the Creative Commons Attribution 4.0 "
                 + "License (creativecommons.org/licenses/by/4.0), with places sampled per state, joined to "
                 + "postal codes and reduced to name, state and one ZIP code, and outside the US reduced to a "

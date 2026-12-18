@@ -57,7 +57,7 @@ class MainViewTest {
         selectTab(Kind.NAMES);
     }
 
-    /** People, Companies, Names, left to right; the window opens on People. */
+    /** People, Companies, Venues, Names, left to right; the window opens on People. */
     @Test
     void peopleIsTheFirstTabAndNamesTheLast() throws Exception {
         FauxFxProperties properties = new FauxFxProperties(100, 1000);
@@ -69,7 +69,7 @@ class MainViewTest {
         });
         try {
             TabPane tabs = (TabPane) other.getScene().lookup("#tabs");
-            assertEquals(java.util.List.of("People", "Companies", "Names"),
+            assertEquals(java.util.List.of("People", "Companies", "Venues", "Names"),
                     Fx.call(() -> tabs.getTabs().stream().map(Tab::getText).toList()));
             assertEquals("People", Fx.call(() -> tabs.getSelectionModel().getSelectedItem().getText()));
         } finally {
@@ -173,6 +173,22 @@ class MainViewTest {
         assertEquals(Kind.COMPANIES.count(every), Fx.call(() -> node("#rowCount", Label.class).getText()));
         assertEquals("Page 1 of " + ((every + 99) / 100),
                 Fx.call(() -> ((Label) selectedTable().getParent().lookup("#pageLabel")).getText()));
+    }
+
+    /** The Venues tab lists every venue when shown, with Filter, and its switch says Real venues. */
+    @Test
+    void theVenuesTabListsEveryVenueWithARealVenuesSwitch() throws Exception {
+        selectTab(Kind.VENUES);
+        int every = new FauxService(new FauxFxProperties(100, 1000))
+                .venues(new GenerateRequest(1, null, 1L, false)).rows().size();
+        assertTrue(status().matches(java.util.regex.Pattern.quote(Kind.VENUES.count(every)) + ", seed -?\\d+"),
+                status());
+        assertEquals(100, rowsOnSelectedTab());
+        assertEquals("Filter", Fx.call(() -> node("#generate", Button.class).getText()));
+        assertEquals("Real venues", Fx.call(() -> node("#realCompanies", CheckBox.class).getText()));
+        assertTrue(Fx.call(() -> node("#nameFilter", TextField.class).isVisible()));
+        selectTab(Kind.COMPANIES);
+        assertEquals("Real companies", Fx.call(() -> node("#realCompanies", CheckBox.class).getText()));
     }
 
     /** The People tab shows a page at a time, sorted across every page, with the pager below. */
@@ -483,7 +499,8 @@ class MainViewTest {
         assertEquals("Shortcut+G", Fx.call(() -> menuItem("menuGenerate").getAccelerator().getName()));
         // The View shortcuts follow the tabs: People first, Names last.
         assertEquals("Shortcut+1", Fx.call(() -> menuItem("menuViewPeople").getAccelerator().getName()));
-        assertEquals("Shortcut+3", Fx.call(() -> menuItem("menuViewNames").getAccelerator().getName()));
+        assertEquals("Shortcut+3", Fx.call(() -> menuItem("menuViewVenues").getAccelerator().getName()));
+        assertEquals("Shortcut+4", Fx.call(() -> menuItem("menuViewNames").getAccelerator().getName()));
     }
 
     @Test
@@ -613,7 +630,7 @@ class MainViewTest {
         });
         awaitText(firstScene, "7 people, seed 31");
         Fx.run(() -> {
-            ((TabPane) firstScene.lookup("#tabs")).getSelectionModel().select(2);
+            ((TabPane) firstScene.lookup("#tabs")).getSelectionModel().select(3);
             ((ComboBox<?>) firstScene.lookup("#seed")).getEditor().setText("32");
             ((Button) firstScene.lookup("#generate")).fire();
         });
@@ -627,7 +644,7 @@ class MainViewTest {
                     "the People tab opened without its last seed");
             assertEquals(java.util.List.of("31"),
                     Fx.call(() -> java.util.List.copyOf(((ComboBox<?>) secondScene.lookup("#seed")).getItems())));
-            Fx.run(() -> ((TabPane) secondScene.lookup("#tabs")).getSelectionModel().select(2));
+            Fx.run(() -> ((TabPane) secondScene.lookup("#tabs")).getSelectionModel().select(3));
             assertEquals("32", Fx.call(() -> ((ComboBox<?>) secondScene.lookup("#seed")).getEditor().getText()));
         } finally {
             Fx.run(second::close);
@@ -1010,7 +1027,7 @@ class MainViewTest {
     void viewEndsWithAppearanceAndHelpHasAbout() throws Exception {
         java.util.List<String> view = Fx.call(() -> node("#menuBar", MenuBar.class).getMenus().get(2).getItems()
                 .stream().map(i -> i.getText() == null ? "---" : i.getText()).toList());
-        assertEquals(java.util.List.of("People", "Companies", "Names", "---", "Appearance"), view);
+        assertEquals(java.util.List.of("People", "Companies", "Venues", "Names", "---", "Appearance"), view);
         java.util.List<String> help = Fx.call(() -> node("#menuBar", MenuBar.class).getMenus().get(3).getItems()
                 .stream().map(MenuItem::getText).toList());
         assertEquals(java.util.List.of("About faux-person-fx"), help);
