@@ -113,7 +113,7 @@ public class MainView {
     private Label rowCount;
 
     /** The tabs, left to right: People first, Names last. */
-    static final List<Kind> TAB_ORDER = List.of(Kind.PEOPLE, Kind.COMPANIES, Kind.NAMES);
+    static final List<Kind> TAB_ORDER = List.of(Kind.PEOPLE, Kind.COMPANIES, Kind.VENUES, Kind.NAMES);
     private Stage stage;
     private Consumer<String> openLink;
     private MenuItem copy;
@@ -144,6 +144,7 @@ public class MainView {
         this.openLink = openLink;
         sheets.put(Kind.NAMES, new Sheet<>(Kind.NAMES, Columns.names(), service::names));
         sheets.put(Kind.COMPANIES, new Sheet<>(Kind.COMPANIES, Columns.companies(), service::companies));
+        sheets.put(Kind.VENUES, new Sheet<>(Kind.VENUES, Columns.venues(), service::venues));
         peopleSheet = new Sheet<>(Kind.PEOPLE, Columns.people(LocalDate.now()), service::people);
         sheets.put(Kind.PEOPLE, peopleSheet);
         if (historyFile != null) {
@@ -351,7 +352,7 @@ public class MainView {
         edit.setOnShowing(e -> refreshEditMenu());
 
         Menu view = new Menu("View");
-        KeyCode[] digits = {KeyCode.DIGIT1, KeyCode.DIGIT2, KeyCode.DIGIT3};
+        KeyCode[] digits = {KeyCode.DIGIT1, KeyCode.DIGIT2, KeyCode.DIGIT3, KeyCode.DIGIT4};
         for (int i = 0; i < tabs.getTabs().size(); i++) {
             Tab tab = tabs.getTabs().get(i);
             RadioMenuItem show = new RadioMenuItem(tab.getText());
@@ -629,7 +630,7 @@ public class MainView {
                     MIXED.equals(region.getValue()) ? null : org.tauasa.faux.model.Region.valueOf(region.getValue()),
                     GenerateRequest.parseSeed(seed.getEditor().getText()),
                     realCompanies.isSelected(),
-                    sheet.kind == Kind.COMPANIES ? nameFilter.getText() : null);
+                    sheet.kind.listsAll() ? nameFilter.getText() : null);
         } catch (IllegalArgumentException e) {
             status.setText(e.getMessage());
             return;
@@ -668,14 +669,14 @@ public class MainView {
     private void applyRun(SeedHistory.Run run) {
         String text = Long.toString(run.seed());
         seed.getEditor().setText(text);
-        // Companies have no count or region: leave the other tabs' as they are.
-        if (selected().kind != Kind.COMPANIES) {
+        // Companies and venues have no count or region: leave the other tabs' as they are.
+        if (!selected().kind.listsAll()) {
             setCount(run.count());
             region.getSelectionModel().select(run.region() == null ? MIXED : run.region().name());
         }
         realCompanies.setSelected(run.realCompanies());
-        // The history keeps no name filter, so a Companies run comes back with every company.
-        if (selected().kind == Kind.COMPANIES) {
+        // The history keeps no name filter, so a Companies or Venues run comes back with every row.
+        if (selected().kind.listsAll()) {
             nameFilter.clear();
         }
         status.setText("Seed " + text + " chosen: " + run.describe(selected().kind) + ". Press "
@@ -688,12 +689,12 @@ public class MainView {
     }
 
     /**
-     * The Companies tab lists every company as soon as it's first shown, in
-     * the order of the seed its box shows, or a new one.
+     * The Companies and Venues tabs list every row as soon as they're first
+     * shown, in the order of the seed the box shows, or a new one.
      */
     private void loadCompaniesOnce() {
         Sheet<?> sheet = selected();
-        if (sheet.kind == Kind.COMPANIES && !sheet.loaded && !sheet.running) {
+        if (sheet.kind.listsAll() && !sheet.loaded && !sheet.running) {
             generate();
         }
     }
@@ -706,8 +707,8 @@ public class MainView {
 
     private void refreshControls() {
         Sheet<?> sheet = selected();
-        // Companies show every one, filtered by name: no count or region, and Filter for Generate.
-        boolean companies = sheet.kind == Kind.COMPANIES;
+        // Companies and venues show every one, filtered by name: no count or region, and Filter for Generate.
+        boolean companies = sheet.kind.listsAll();
         for (Node node : List.of(countLabel, count, regionLabel, region)) {
             show(node, !companies);
         }
@@ -718,6 +719,8 @@ public class MainView {
             generateItem.setText(companies ? "Filter" : "Generate");
         }
         realCompanies.setDisable(sheet.kind == Kind.NAMES);
+        // One switch: real employers on People and Companies, real venue names and websites on Venues.
+        realCompanies.setText(sheet.kind == Kind.VENUES ? "Real venues" : "Real companies");
         generate.setDisable(sheet.running);
         clear.setDisable(sheet.running || sheet.table.size() == 0);
         status.setText(sheet.describe());
@@ -817,13 +820,13 @@ public class MainView {
 
         Sheet(Kind kind, List<Column<T>> columns, Function<GenerateRequest, Generated<T>> generator) {
             this.kind = kind;
-            // Companies and people come in thousands, so they show a page at a time.
+            // Companies, venues and people come in thousands, so they show a page at a time.
             this.table = new ResultsTable<>(columns, Columns.defaultSort(kind),
-                    kind == Kind.COMPANIES || kind == Kind.PEOPLE);
-            if (kind == Kind.COMPANIES) {
+                    kind.listsAll() || kind == Kind.PEOPLE);
+            if (kind.listsAll()) {
                 table.setPlaceholder("Nothing yet. Press Filter.");
             }
-            if (kind == Kind.COMPANIES || kind == Kind.PEOPLE) {
+            if (kind.listsAll() || kind == Kind.PEOPLE) {
                 table.setOnRowOpen(this::open);
             }
             this.generator = generator;
@@ -848,8 +851,9 @@ public class MainView {
             };
             task.setOnSucceeded(e -> {
                 Generated<T> result = task.getValue();
-                if (kind == Kind.COMPANIES) {
-                    table.setPlaceholder(request.name() == null ? "No companies." : "No Matches");
+                if (kind.listsAll()) {
+                    table.setPlaceholder(request.name() == null ? "No " + kind.title().toLowerCase() + "."
+                            : "No Matches");
                 }
                 table.setRows(result.rows());
                 seed = result.seed();
@@ -905,6 +909,9 @@ public class MainView {
             if (row instanceof org.tauasa.faux.model.Company company) {
                 return company.name();
             }
+            if (row instanceof org.tauasa.faux.model.Venue venue) {
+                return venue.name();
+            }
             return String.valueOf(row);
         }
 
@@ -914,21 +921,21 @@ public class MainView {
             error = null;
             workplace = null;
             filter = null;
-            if (kind == Kind.COMPANIES) {
+            if (kind.listsAll()) {
                 table.setPlaceholder("Nothing yet. Press Filter.");
             }
         }
 
         String describe() {
             if (running) {
-                return kind == Kind.COMPANIES ? "Generating the company list..."
+                return kind.listsAll() ? "Generating the " + kind.singularTitle().toLowerCase() + " list..."
                         : "Generating " + kind.count(pending) + "...";
             }
             if (error != null) {
                 return error;
             }
             if (table.size() == 0 && filter != null && seed != null) {
-                return "No companies start with \"" + filter + "\".";
+                return "No " + kind.title().toLowerCase() + " start with \"" + filter + "\".";
             }
             if (table.size() == 0) {
                 return "No " + kind.title().toLowerCase() + " yet.";

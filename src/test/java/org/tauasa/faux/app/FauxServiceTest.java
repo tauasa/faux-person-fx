@@ -144,4 +144,18 @@ class FauxServiceTest {
         List<Company> real = service.companies(new GenerateRequest(100, null, 5L, true)).rows();
         assertTrue(real.stream().noneMatch(c -> c.domain().endsWith(".example")));
     }
+
+    @Test
+    void venuesAreEveryVenueInTheSeedsOrderFilteredByName() {
+        List<org.tauasa.faux.model.Venue> every = service.venues(new GenerateRequest(1, null, 12L, false)).rows();
+        assertTrue(every.size() >= 10_000, "every venue: " + every.size());
+        assertEquals(every, service.venues(new GenerateRequest(5, Region.JPN, 12L, false)).rows(),
+                "count and region don't apply");
+        assertNotEquals(every, service.venues(new GenerateRequest(1, null, 13L, false)).rows());
+        assertTrue(every.stream().allMatch(v -> v.name().endsWith(" [faux]")), "marked unless real");
+        List<org.tauasa.faux.model.Venue> real = service.venues(new GenerateRequest(1, null, 12L, true, "madison"))
+                .rows();
+        assertTrue(real.stream().anyMatch(v -> v.name().equals("Madison Square Garden")), real.toString());
+        assertTrue(real.stream().allMatch(v -> v.name().toLowerCase().startsWith("madison")));
+    }
 }

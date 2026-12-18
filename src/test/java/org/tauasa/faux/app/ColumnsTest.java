@@ -89,6 +89,7 @@ class ColumnsTest {
         assertEquals("Last name", Columns.defaultSort(Kind.NAMES));
         assertEquals("Last name", Columns.defaultSort(Kind.PEOPLE));
         assertEquals(null, Columns.defaultSort(Kind.COMPANIES), "companies open in their seed's order");
+        assertEquals(null, Columns.defaultSort(Kind.VENUES), "venues open in their seed's order");
 
         // The default column really holds the last name, not just a title.
         Column<Person> lastName = column(Columns.people(TODAY), Columns.defaultSort(Kind.PEOPLE));

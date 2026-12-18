@@ -30,16 +30,17 @@ final class SeedHistory {
         }
 
         /**
-         * "25 names, Mixed", "10 people, JPN, real companies", "every company, real". Companies
-         * show every one, so their count doesn't apply.
+         * "25 names, Mixed", "10 people, JPN, real companies", "every company, real", "every
+         * venue". Companies and venues show every one, so their count doesn't apply.
          */
         String describe(Kind kind) {
-            StringBuilder text = new StringBuilder(kind == Kind.COMPANIES ? "every company" : kind.count(count));
-            if (kind != Kind.COMPANIES) {
+            StringBuilder text = new StringBuilder(kind == Kind.COMPANIES ? "every company"
+                    : kind == Kind.VENUES ? "every venue" : kind.count(count));
+            if (!kind.listsAll()) {
                 text.append(", ").append(region == null ? MainView.MIXED : region.name());
             }
             if (kind != Kind.NAMES && realCompanies) {
-                text.append(kind == Kind.COMPANIES ? ", real" : ", real companies");
+                text.append(kind.listsAll() ? ", real" : ", real companies");
             }
             return text.toString();
         }

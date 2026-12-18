@@ -1,6 +1,6 @@
 # faux-person-fx: specification
 
-A desktop application that generates random names, companies and people with
+A desktop application that generates random names, companies, venues and people with
 [faux-person](https://github.com/tauasa/faux-person) and shows them in tables
 that sort by any column.
 
@@ -10,12 +10,12 @@ that sort by any column.
 | Package | `org.tauasa.faux.app` |
 | Java | 17 (`maven.compiler.release=17`) |
 | Build | Maven, with `spring-boot-starter-parent` |
-| Dependencies | `org.tauasa:faux-person:0.9.0`, Spring Boot 4.2 (core only, no web server), JavaFX 21 LTS (`javafx-controls`). Spring Boot's test starter at test scope |
+| Dependencies | `org.tauasa:faux-person:0.10.0`, Spring Boot 4.2 (core only, no web server), JavaFX 21 LTS (`javafx-controls`). Spring Boot's test starter at test scope |
 | Status | Draft, 2026-11-21 |
 
 ## Goals
 
-1. Generate **names**, **companies** or **people** with one click, and see
+1. Generate **names**, **companies**, **venues** or **people** with one click, and see
    them in a table.
 2. **Every column sorts**, ascending or descending, by clicking its header.
    Shift-click adds a second sort key.
@@ -54,10 +54,10 @@ Spring owns the objects. JavaFX owns the window.
 | `FauxFxApplication` | The `@SpringBootApplication` configuration class |
 | `FauxFxProperties` | `@ConfigurationProperties("faux.fx")`: `default-count` (100), `max-count` (10000) and `history-file` (`~/.faux-person-fx/seed-history.txt`; blank keeps no history on disk) |
 | `FauxService` | `@Service` that turns a `GenerateRequest` into a `Generated<T>`: the rows and the seed used |
-| `GenerateRequest` | Record: `count`, `region` (`null` for mixed), `seed` (`null` for random), `realCompanies`, `name` (the Companies tab's filter, stripped; blank is `null`; at most 100 characters) |
+| `GenerateRequest` | Record: `count`, `region` (`null` for mixed), `seed` (`null` for random), `realCompanies`, `name` (the Companies and Venues tabs' filter, stripped; blank is `null`; at most 100 characters) |
 | `Columns` | The column definitions for each kind, and which column each sorts by first. Plain Java, no JavaFX, so the tests run headless |
 | `Column<T>` | Record: a title and a function from a row to a `Comparable` value. Its comparator sorts strings ignoring case, then by exact text, so the order is stable |
-| `ResultsTable<T>` | Builds a JavaFX `TableView<T>` from a list of columns: a `SortedList` bound to the table's comparator, the default sort column set ascending, or none. A paged table (the Companies and People tabs) shows a page of the sorted rows at a time, with a pager below: Rows per page (25, 50, 100, 250; 100 to start), First, Previous, `Page 1 of 80`, Next, Last. A new sort, new rows or a new page size go back to page 1. Saving writes every row in the sort order, and Copy and Select All act on the page shown |
+| `ResultsTable<T>` | Builds a JavaFX `TableView<T>` from a list of columns: a `SortedList` bound to the table's comparator, the default sort column set ascending, or none. A paged table (the Companies, Venues and People tabs) shows a page of the sorted rows at a time, with a pager below: Rows per page (25, 50, 100, 250; 100 to start), First, Previous, `Page 1 of 80`, Next, Last. A new sort, new rows or a new page size go back to page 1. Saving writes every row in the sort order, and Copy and Select All act on the page shown |
 | `SeedHistory` | One tab's runs, most recent first: each run's seed, count, region and real-companies switch, one entry per seed, at most 20. Plain Java |
 | `SeedHistoryFile` | Reads and writes every tab's `SeedHistory` as text, `tab,seed,count,region,realCompanies` per line, newest first. Skips lines it can't read; writes beside the file and moves it over, so a crash leaves the old file; logs a failure to read or write and carries on |
 | `Appearance` | Light, Dark or System, and whether each shows dark given the OS's setting. Dark is `dark.css`, a stylesheet over Modena's light theme that recolors the colors Modena derives the rest from |
@@ -79,7 +79,7 @@ Spring owns the objects. JavaFX owns the window.
 | [x] Real companies                                                 |
 |                                         [ Generate ]  [ Clear ]    |
 +--------------------------------------------------------------------+
-| [ Names ] [ Companies ] [ People ]                                 |
+| [ Names ] [ Companies ] [ Venues ] [ People ]                      |
 | +----------------------------------------------------------------+ |
 | | First name | Last name ^ |                                     | |
 | | ...                                                            | |
@@ -112,6 +112,15 @@ The pager sits below the table:
   the table says `No Matches`. The seed history keeps the seed and the
   real-companies switch (`every company, real`), not the name, and choosing
   a Companies run leaves Count and Region as the other tabs set them.
+- **The Venues tab lists every venue** the same way, from faux-person 0.10.0:
+  `VenueGenerator.all()` shuffled by `java.util.Random` with the seed, so a
+  seed gives faux-person-web's Venues order. It has the Companies tab's Name
+  box and Filter, loads when first shown, and its history says `every venue`
+  (`every venue, real`). The real switch reads **Real venues** there and gives
+  real venue names and websites; off, they're `[faux]` and under `.example`.
+  Its columns are Name, Kind, Street, City, State, Postal code, Country,
+  Latitude, Longitude, Website, Capacity and Description. A double-clicked
+  venue opens in a dialog with every field, and no Generate footer.
 - **Real companies** is faux-person's switch: off gives `[faux]` employers
   under `.example`. Names have no company, so it's disabled on the Names tab.
 - **Seed** accepts any `long`. Anything else shows an error in the status bar
@@ -144,7 +153,7 @@ The pager sits below the table:
   for 1.5 seconds; it shows only while the line shows a seed, and is drawn in
   the text color, so it follows the appearance. The same count ("25 people") is centered on the tab row, level
   with the tabs; it lets clicks through.
-- The tabs run People, Companies, Names, and the window opens on People.
+- The tabs run People, Companies, Venues, Names, and the window opens on People.
 - Rows can be selected several at a time.
 - **Double-clicking a row on the Companies or People tab** opens it in a
   `RecordDialog`, titled `Person: Jane Doe` or `Company: Costco [faux]`.
@@ -178,7 +187,7 @@ The pager sits below the table:
 | Edit | Copy | Shortcut+C | The selected rows, in the order shown, as tab-separated text with a header line. Tabs and line breaks inside a value become spaces. In a focused text box, copies its text instead. Disabled when there's nothing to copy |
 | Edit | Select All | Shortcut+A | Every row of the tab, or a focused text box's text |
 | Edit | Clear Tab | | As the Clear button, and disabled when it is |
-| View | People, Companies, Names | Shortcut+1, 2, 3 | Selects that tab. The checked item follows the selected tab |
+| View | People, Companies, Venues, Names | Shortcut+1, 2, 3, 4 (Names moved from 3 to 4 when Venues came) | Selects that tab. The checked item follows the selected tab |
 | View | Appearance > Light, Dark, System | | Switches the stylesheet now and saves the choice. The checked item is the current choice. System asks the OS off the FX thread, again each time the window regains focus |
 | Help | About faux-person-fx | | The About dialog |
 
@@ -319,7 +328,7 @@ run headless.
 | A second window on the same file opens with each tab's seeds and last seed | History isn't carried to the next session |
 | `history-file` expands `~/`, and blank turns it off | The history lands in the wrong place, or can't be turned off |
 | View ends with Appearance (Light, Dark, System), below the tabs, with System checked to start; Help holds About | The choice can't be found |
-| The tabs run People, Companies, Names and the window opens on People; the row count on the tab row follows generating, clearing and switching, and is centered | The tabs or the count move |
+| The tabs run People, Companies, Venues, Names and the window opens on People; the row count on the tab row follows generating, clearing and switching, and is centered | The tabs or the count move |
 | Light and Dark switch the window's stylesheet and the checked item; System follows the OS, asking again when chosen; Light ignores a dark OS | The window shows the wrong appearance |
 | About opened from a dark window is dark | Dialogs ignore the appearance |
 | The choice is saved and the next window opens in it; a missing or unreadable file means System | The choice isn't remembered |

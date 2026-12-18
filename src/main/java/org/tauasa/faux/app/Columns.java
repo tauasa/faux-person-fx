@@ -8,6 +8,7 @@ import org.tauasa.faux.model.Company;
 import org.tauasa.faux.model.Name;
 import org.tauasa.faux.model.NativeName;
 import org.tauasa.faux.model.Person;
+import org.tauasa.faux.model.Venue;
 
 /** The columns each kind of row shows, and the one each sorts by first. */
 public final class Columns {
@@ -48,6 +49,26 @@ public final class Columns {
     }
 
     /**
+     * Every field of a venue. Capacity is a number, so it sorts as one; 0 means
+     * faux-person's data doesn't say.
+     */
+    public static List<Column<Venue>> venues() {
+        return List.of(
+                new Column<>(COMPANY_NAME, Venue::name),
+                new Column<>("Kind", Venue::kind),
+                new Column<>("Street", (Venue v) -> v.address().street()),
+                new Column<>("City", (Venue v) -> v.address().city()),
+                new Column<>("State", (Venue v) -> v.address().state()),
+                new Column<>("Postal code", (Venue v) -> v.address().postalCode()),
+                new Column<>("Country", (Venue v) -> v.address().country()),
+                new Column<>("Latitude", Venue::latitude),
+                new Column<>("Longitude", Venue::longitude),
+                new Column<>("Website", Venue::website),
+                new Column<>("Capacity", Venue::capacity),
+                new Column<>("Description", Venue::description));
+    }
+
+    /**
      * Every field of a person, with the address and employer spread into
      * columns of their own, and the person's age.
      *
@@ -81,12 +102,12 @@ public final class Columns {
 
     /**
      * The title of the column a kind's table opens sorted by, or {@code null}
-     * for companies, which open in the order their seed shuffled them.
+     * for companies and venues, which open in the order their seed shuffled them.
      */
     public static String defaultSort(Kind kind) {
         return switch (kind) {
             case NAMES, PEOPLE -> LAST_NAME;
-            case COMPANIES -> null;
+            case COMPANIES, VENUES -> null;
         };
     }
 }

@@ -4,6 +4,7 @@ package org.tauasa.faux.app;
 public enum Kind {
     NAMES("Names", "name", "names"),
     COMPANIES("Companies", "company", "companies"),
+    VENUES("Venues", "venue", "venues"),
     PEOPLE("People", "person", "people");
 
     private final String title;
@@ -16,12 +17,20 @@ public enum Kind {
         this.plural = plural;
     }
 
+    /**
+     * Whether the tab lists every row faux-person has, shuffled by the seed and
+     * filtered by name, with no count or region: Companies and Venues.
+     */
+    public boolean listsAll() {
+        return this == COMPANIES || this == VENUES;
+    }
+
     /** The tab's title. */
     public String title() {
         return title;
     }
 
-    /** "Name", "Company", "Person": one of these, for a dialog title. */
+    /** "Name", "Company", "Venue", "Person": one of these, for a dialog title. */
     public String singularTitle() {
         return Character.toUpperCase(singular.charAt(0)) + singular.substring(1);
     }
