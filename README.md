@@ -11,7 +11,7 @@ Spring Boot and JavaFX.
 
 Each [release](https://github.com/tauasa/faux-person-fx/releases) has a jar
 for each platform. The latest is
-[0.8.0](https://github.com/tauasa/faux-person-fx/releases/tag/v0.8.0). Take the one for yours, then, with Java 17 or later
+[0.9.0](https://github.com/tauasa/faux-person-fx/releases/tag/v0.9.0). Take the one for yours, then, with Java 17 or later
 installed:
 
 ```bash
