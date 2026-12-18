@@ -2,7 +2,7 @@
 
 A desktop app that generates random names and people with
 [faux-person](https://github.com/tauasa/faux-person), lists every company and
-event venue it has, and shows them in tables you can sort by any column. Built with Java 17,
+event venue it has, and shows them in tables you can sort by any column. Built with Java 21,
 Spring Boot and JavaFX.
 
 ![Screenshot](screenshot.png)
@@ -11,7 +11,7 @@ Spring Boot and JavaFX.
 
 Each [release](https://github.com/tauasa/faux-person-fx/releases) has a jar
 for each platform. The latest is
-[0.9.0](https://github.com/tauasa/faux-person-fx/releases/tag/v0.9.0). Take the one for yours, then, with Java 17 or later
+[0.9.0](https://github.com/tauasa/faux-person-fx/releases/tag/v0.9.0). Take the one for yours, then, with Java 21 or later
 installed:
 
 ```bash
@@ -31,7 +31,7 @@ a release is built.
 
 ## Run it
 
-Needs JDK 17 or later on `PATH`, and Maven. JavaFX comes from Maven, so
+Needs JDK 21 or later on `PATH`, and Maven. JavaFX comes from Maven, so
 there's nothing else to install. Both scripts refuse an older `java` with a
 message saying so.
 
