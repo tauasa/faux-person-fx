@@ -37,7 +37,7 @@ try {
     $jar = Join-Path 'target' 'faux-person-fx.jar'
 
     if (-not (Get-Command java -ErrorAction SilentlyContinue)) {
-        Fail 'java not found. Install JDK 17 or later and put it on PATH.'
+        Fail 'java not found. Install JDK 21 or later and put it on PATH.'
     }
     # java -version writes to stderr; "22.0.1" -> 22, and the old style "1.8.0_391" -> 8.
     # Windows PowerShell 5.1 turns a native command's stderr into errors, which
@@ -51,9 +51,9 @@ try {
     if ($parts.Count -gt 0 -and [int]::TryParse($parts[0], [ref] $major) -and $major -eq 1 -and $parts.Count -gt 1) {
         [void] [int]::TryParse($parts[1], [ref] $major)
     }
-    if ($major -lt 17) {
+    if ($major -lt 21) {
         $shown = if ($version) { $version } else { 'unknown' }
-        Fail "java on PATH is version $shown; faux-person-fx needs 17 or later."
+        Fail "java on PATH is version $shown; faux-person-fx needs 21 or later."
     }
 
     $stale = $true

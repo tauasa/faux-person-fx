@@ -8,7 +8,7 @@ that sort by any column.
 |---|---|
 | Coordinates | `org.tauasa:faux-person-fx:0.9.1-SNAPSHOT`, released as jars on GitHub, not on Maven Central |
 | Package | `org.tauasa.faux.app` |
-| Java | 17 (`maven.compiler.release=17`) |
+| Java | 21 (`maven.compiler.release=21`) |
 | Build | Maven, with `spring-boot-starter-parent` |
 | Dependencies | `org.tauasa:faux-person:0.10.0`, Spring Boot 4.2 (core only, no web server), JavaFX 21 LTS (`javafx-controls`). Spring Boot's test starter at test scope |
 | Status | Draft, 2026-11-21 |
@@ -350,7 +350,7 @@ run headless.
   missing or older than `pom.xml` or anything under `src/`, then start it.
   `--rebuild` (`-Rebuild` in PowerShell) forces `mvn clean package`. Other
   arguments go to the app. `FAUX_FX_JAVA_OPTS` goes to the JVM. Both skip the
-  tests, refuse a `java` older than 17, and work from any folder. run.sh
+  tests, refuse a `java` older than 21, and work from any folder. run.sh
   follows a symlink to itself. run.ps1 has no `param()` block, so PowerShell
   doesn't match app arguments against it, and it leaves the caller's folder
   as it was.
@@ -364,5 +364,5 @@ run headless.
 ## 6. Repo and CI
 
 - `.githooks/pre-commit` from Sanvio Factory, with `core.hooksPath` set.
-- `.github/workflows/build.yml` runs `mvn -B verify` on JDK 17, for when it's
+- `.github/workflows/build.yml` runs `mvn -B verify` on JDK 21, for when it's
   pushed.
