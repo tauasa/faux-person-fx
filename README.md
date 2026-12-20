@@ -92,7 +92,7 @@ expected for a classpath jar and does no harm.
    tabs keep theirs.
 
 The **Companies** tab works like faux-person-web's: it doesn't generate
-companies, it lists all 8,000 companies faux-person has, each once, in an order
+companies, it lists all 20,000 companies faux-person has, each once, in an order
 the seed decides, as soon as you open it. In place of Count and Region it
 has a **Name** box, and **Filter** in place of Generate: type `Ora` and press
 Filter (or Enter) to keep only the companies whose name starts with Ora, in
