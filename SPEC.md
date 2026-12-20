@@ -10,7 +10,7 @@ that sort by any column.
 | Package | `org.tauasa.faux.app` |
 | Java | 21 (`maven.compiler.release=21`) |
 | Build | Maven, with `spring-boot-starter-parent` |
-| Dependencies | `org.tauasa:faux-person:0.10.0`, Spring Boot 4.2 (core only, no web server), JavaFX 21 LTS (`javafx-controls`). Spring Boot's test starter at test scope |
+| Dependencies | `org.tauasa:faux-person:1.0.0`, Spring Boot 4.2 (core only, no web server), JavaFX 21 LTS (`javafx-controls`). Spring Boot's test starter at test scope |
 | Status | Draft, 2026-11-21 |
 
 ## Goals
@@ -278,7 +278,9 @@ employer's country, so Country is no longer always `US`; outside the US a
 person's State is blank, and so are Postal code where GeoNames has none near
 the street, and Street in countries with too few streets in Wikidata, such as
 South Korea. A company's headquarters has no street or postal code in
-faux-person, so the Companies tab has no columns for them. These reach the copy, the saved files (`nativeName`,
+faux-person, so the Companies tab has no columns for them. faux-person 1.0.0
+has 20,000 companies in place of 8,000, so it changes every seed's employers
+and emails, and some addresses. These reach the copy, the saved files (`nativeName`,
 `country` and `employerCountry` in JSON) and the record dialog, like any column.
 
 Date of birth sorts as a date and Age as a number, not as text. Age is centered in its column. Gender and
